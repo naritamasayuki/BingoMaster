@@ -567,6 +567,8 @@ final class BingoMasterTests: XCTestCase {
         )
         vm.handleReceivedHostPayload(session2Payload)
         XCTAssertEqual(vm.currentGameSessionID, "SESSION-2")
+        XCTAssertTrue(vm.showHostResetNoticeAlert, "カード配り直しを参加者に知らせること")
+        XCTAssertEqual(vm.pastGameHistory.count, 1, "前のゲームのカードが履歴に保存されること")
         XCTAssertEqual(vm.evaluation.status, .normal)
         XCTAssertNil(vm.celebrationBannerText)
         let invalidPunched = vm.cardCells.filter { !$0.isFree && !$0.isDrawn && $0.isPunched }

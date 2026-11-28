@@ -449,37 +449,50 @@ final class HostViewModel: ObservableObject {
         }
     }
 
+    /// 自動抽選で次のステップで抽選を行うか（false の間は演出完了待ち・カウントダウン中）
+    private var autoDrawShouldDrawNext = true
+
     func startAutoDraw() {
         guard !remainingNumbers.isEmpty else { return }
         stopAutoDraw()
         isAutoDrawActive = true
+        autoDrawShouldDrawNext = true
 
         autoDrawTask = Task { [weak self] in
-            guard let self = self else { return }
-            while !Task.isCancelled && self.isAutoDrawActive && !self.remainingNumbers.isEmpty {
-                if !self.isSpinning {
-                    self.drawNextNumber()
+            // 待機中は self を強参照せず、同期処理の advanceAutoDraw() 実行中のみ保持する
+            while !Task.isCancelled {
+                guard let nanoseconds = self?.advanceAutoDraw() else { break }
+                if nanoseconds > 0 {
+                    try? await Task.sleep(nanoseconds: nanoseconds)
                 }
-                // ルーレット演出が完了するまで待機
-                while self.isSpinning && !Task.isCancelled && self.isAutoDrawActive {
-                    try? await Task.sleep(nanoseconds: 200_000_000)
-                }
-                guard !Task.isCancelled && self.isAutoDrawActive && !self.remainingNumbers.isEmpty else {
-                    break
-                }
-                // 次の抽選までカウントダウン
-                for remaining in stride(from: self.autoDrawInterval.rawValue, through: 1, by: -1) {
-                    guard !Task.isCancelled && self.isAutoDrawActive else { break }
-                    self.autoDrawCountdown = remaining
-                    try? await Task.sleep(nanoseconds: 1_000_000_000)
-                }
-                self.autoDrawCountdown = 0
-            }
-            if !Task.isCancelled {
-                self.isAutoDrawActive = false
-                self.autoDrawCountdown = 0
             }
         }
+    }
+
+    /// 自動抽選を1ステップ進め、次のステップまでの待機時間（ナノ秒）を返す（nil で終了）
+    private func advanceAutoDraw() -> UInt64? {
+        guard isAutoDrawActive, !Task.isCancelled else { return nil }
+        if isSpinning { return 200_000_000 }
+        if remainingNumbers.isEmpty {
+            isAutoDrawActive = false
+            autoDrawCountdown = 0
+            return nil
+        }
+        if autoDrawShouldDrawNext {
+            autoDrawShouldDrawNext = false
+            drawNextNumber()
+            return 200_000_000
+        }
+        if autoDrawCountdown == 0 {
+            autoDrawCountdown = autoDrawInterval.rawValue
+            return 1_000_000_000
+        }
+        autoDrawCountdown -= 1
+        if autoDrawCountdown == 0 {
+            autoDrawShouldDrawNext = true
+            return 0
+        }
+        return 1_000_000_000
     }
 
     func stopAutoDraw() {

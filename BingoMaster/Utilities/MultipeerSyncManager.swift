@@ -59,6 +59,10 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
     private var session: MCSession?
     private var advertiser: MCNearbyServiceAdvertiser?
     private var browser: MCNearbyServiceBrowser?
+    /// 承認済みで接続確立待ちの参加者（connectedPeers に含まれないため上限判定で別に数える）
+    private var pendingInvitePeers: Set<MCPeerID> = []
+    private var reconnectAttempt = 0
+    private var reconnectTask: Task<Void, Never>?
 
     override init() {
         let deviceName = UIDevice.current.name
@@ -144,6 +148,26 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
         currentRole = .none
         isActive = false
         rejectedInvitationCount = 0
+        pendingInvitePeers.removeAll()
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        reconnectAttempt = 0
+    }
+
+    /// 司会者を見失った参加者の再探索を、1,2,4,8,16,30秒と間隔を空けて行う（拒否・タイムアウト時の招待ループ防止）
+    private func scheduleRebrowse() {
+        guard currentRole == .player, reconnectTask == nil else { return }
+        let delaySeconds = min(30, 1 << min(reconnectAttempt, 5))
+        reconnectAttempt += 1
+        reconnectTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delaySeconds) * 1_000_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.reconnectTask = nil
+            guard self.currentRole == .player, self.session?.connectedPeers.isEmpty ?? false else { return }
+            self.browser?.stopBrowsingForPeers()
+            self.browser?.startBrowsingForPeers()
+            BingoLogger.logInfo(BingoLogger.sync, message: "司会者との接続が途切れたため再探索を開始しました")
+        }
     }
 
     // MARK: - Send Payloads
@@ -193,9 +217,13 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
 extension MultipeerSyncManager: MCSessionDelegate {
     nonisolated func session(_ session: MCSession, peer peerID: MCPeerID, didChange state: MCSessionState) {
         Task { @MainActor in
+            if state != .connecting {
+                self.pendingInvitePeers.remove(peerID)
+            }
             self.updateConnectedPeers()
             switch state {
             case .connected:
+                self.reconnectAttempt = 0
                 BingoLogger.logInfo(BingoLogger.sync, message: "Peerと接続完了しました: \(peerID.displayName)")
                 if self.currentRole == .host {
                     // 途中参加・一時切断からの復帰時に出目の取りこぼしを防ぐため、接続確立と同時に全出目を即時配信する
@@ -205,10 +233,17 @@ extension MultipeerSyncManager: MCSessionDelegate {
                 }
             case .notConnected:
                 BingoLogger.logWarning(BingoLogger.sync, context: "Peerとの接続が切断されました: \(peerID.displayName)")
-                // 参加者が司会者を見失った場合、再探索をトリガーして自動再接続を促す
-                if self.currentRole == .player, self.connectedPeerNames.isEmpty {
-                    self.browser?.stopBrowsingForPeers()
-                    self.browser?.startBrowsingForPeers()
+                // 司会者側で空きができたら「満員」表示を解除する
+                if self.currentRole == .host,
+                   let currentSession = self.session,
+                   currentSession.connectedPeers.count < Self.maxPlayerPeers {
+                    self.rejectedInvitationCount = 0
+                }
+                // 古いセッションからの遅延通知は無視し、現在のセッションで司会者を失った参加者だけバックオフ付きで再探索する
+                if self.currentRole == .player,
+                   session === self.session,
+                   session.connectedPeers.isEmpty {
+                    self.scheduleRebrowse()
                 }
             case .connecting:
                 break
@@ -290,8 +325,8 @@ extension MultipeerSyncManager: MCNearbyServiceAdvertiserDelegate {
                 invitationHandler(false, nil)
                 return
             }
-            // MCSession は自分を含め最大 8 台（参加者最大 7 人）のため、上限超過時は拒否して司会者へ通知する
-            guard session.connectedPeers.count < Self.maxPlayerPeers else {
+            // 接続確立待ちの参加者も含めて上限（参加者最大 7 人）を判定する
+            guard session.connectedPeers.count + self.pendingInvitePeers.count < Self.maxPlayerPeers else {
                 self.rejectedInvitationCount += 1
                 BingoLogger.logWarning(
                     BingoLogger.sync,
@@ -300,6 +335,7 @@ extension MultipeerSyncManager: MCNearbyServiceAdvertiserDelegate {
                 invitationHandler(false, nil)
                 return
             }
+            self.pendingInvitePeers.insert(peerID)
             invitationHandler(true, session)
         }
     }

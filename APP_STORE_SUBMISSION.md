@@ -9,7 +9,7 @@
 - **アプリ名（基本）**: ビンゴマスター / Bingo Master
 - **Bundle Identifier**: `com.naritamasayuki.bingomaster`
 - **Development Team ID**: `4KR684T6KV`
-- **バージョン / ビルド番号**: `1.0` / `Build 1`
+- **バージョン / ビルド番号**: `1.2.2` / `Build 1`（`project.pbxproj` の `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` を `Info.plist` が参照）
 - **対応 iOS バージョン**: iOS 16.0 以降（iPhone / iPad 対応）
 - **対応言語**: 日本語 (`ja`)、英語 (`en`)、中国語 簡体字 (`zh-Hans`)、中国語 繁体字 (`zh-Hant`)
 - **輸出コンプライアンス**: `ITSAppUsesNonExemptEncryption = false` 設定済み
@@ -163,7 +163,7 @@
 - **価格**: 無料（App内課金なし）
 - **App Privacy（プライバシーの質問票）**:
   - **「はい、このアプリからデータを収集します」** を選択（App Store Connect 公開済み）。
-  - Google AdMob SDK による収集データ（おおよその場所、デバイスID、製品の操作、広告データ＝トラッキング使用・ユーザー非紐付け／クラッシュデータ、パフォーマンスデータ、その他の診断データ＝トラッキング不使用・ユーザー非紐付け）を申告。
+  - Google AdMob SDK 同梱 `PrivacyInfo.xcprivacy` に合わせて申告する: おおよその場所・製品の操作・広告データ＝ユーザーに紐付け・トラッキング不使用／デバイスID＝ユーザーに紐付け・トラッキングに使用／クラッシュデータ・パフォーマンスデータ・その他の診断データ＝ユーザー非紐付け・トラッキング不使用。目的はサードパーティ広告・デベロッパの広告・分析（クラッシュデータは分析のみ）。
 - **年齢制限指定**:
   - すべての項目で「なし」（特に「シミュレートされたギャンブル」も「なし」— 非賭博ユーティリティツールであるため）。→ **4+** になります。
 - **App Review（審査メモ）欄への記載例（英語）**:

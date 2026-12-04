@@ -4,8 +4,9 @@ import UIKit
 #if canImport(GoogleMobileAds)
 import GoogleMobileAds
 #endif
+import UserMessagingPlatform
 
-/// Google Mobile Ads SDK の初期化と ATT（App Tracking Transparency）許可リクエストを安全に管理するマネージャ
+/// Google Mobile Ads SDK の初期化と、UMP（広告同意）→ ATT の許可リクエストを安全に管理するマネージャ
 @MainActor
 final class AdMobManager: ObservableObject {
     static let shared = AdMobManager()
@@ -14,7 +15,8 @@ final class AdMobManager: ObservableObject {
     private static let testBannerUnitID = "ca-app-pub-3940256099942544/2435281174"
 
     @Published private(set) var isInitialized = false
-    private var hasStartedFlow = false
+    /// 同意取得〜初期化の流れが実行中か（多重起動防止。完了後は次回の active で再試行できる）
+    private var isFlowRunning = false
 
     private init() {}
 
@@ -27,17 +29,21 @@ final class AdMobManager: ObservableObject {
         #endif
     }
 
-    /// アプリが前面化した後に ATT ダイアログを表示し、完了後に Google Mobile Ads SDK を初期化する
+    /// アプリが前面化した後に UMP 同意 → ATT → SDK 初期化の順で実行する（同意が得られるまで毎回の active で再試行）
     func startAdFlowAfterActive() {
-        guard !hasStartedFlow else {
-            initializeSDKIfNeeded()
-            return
-        }
-        hasStartedFlow = true
+        guard !isInitialized, !isFlowRunning else { return }
+        isFlowRunning = true
 
         Task { @MainActor in
-            // ウィンドウが完全に前面表示されてから ATT ダイアログを出すための短い待機
+            defer { self.isFlowRunning = false }
+            // ウィンドウが完全に前面表示されてからダイアログを出すための短い待機
             try? await Task.sleep(nanoseconds: 600_000_000)
+            // EEA/UK 等で必要な広告同意（UMP）を ATT・SDK 初期化より先に取得する
+            await self.gatherConsentIfNeeded()
+            guard ConsentInformation.shared.canRequestAds else {
+                BingoLogger.logWarning(BingoLogger.game, context: "広告同意が得られていないため AdMob 初期化を保留しました")
+                return
+            }
             if ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
                 let status = await ATTrackingManager.requestTrackingAuthorization()
                 BingoLogger.logInfo(BingoLogger.game, message: "ATTトラッキング許可ステータス: \(status.rawValue)")
@@ -46,8 +52,26 @@ final class AdMobManager: ObservableObject {
         }
     }
 
+    /// UMP の同意情報を更新し、必要な地域・ユーザーにだけ同意フォームを表示する
+    private func gatherConsentIfNeeded() async {
+        do {
+            try await ConsentInformation.shared.requestConsentInfoUpdate(with: RequestParameters())
+            let windowScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let rootViewController = windowScenes
+                .flatMap { $0.windows }
+                .first { $0.isKeyWindow && $0.rootViewController != nil }?
+                .rootViewController
+                ?? windowScenes.flatMap { $0.windows }.first { $0.rootViewController != nil }?.rootViewController
+            try await ConsentForm.loadAndPresentIfRequired(from: rootViewController)
+        } catch {
+            BingoLogger.logError(BingoLogger.game, context: "UMP 広告同意の取得に失敗しました", error: error)
+        }
+    }
+
     private func initializeSDKIfNeeded() {
         guard !isInitialized else { return }
+        // どの経路から呼ばれても、同意なしでは初期化しない
+        guard ConsentInformation.shared.canRequestAds else { return }
         guard AppConfig.isAdMobConfigured else {
             BingoLogger.logWarning(BingoLogger.game, context: "AdMob アプリIDが未設定のため SDK 初期化をスキップしました")
             return

@@ -255,8 +255,13 @@ final class HostViewModel: ObservableObject {
 
         // 4. 司会者側での「ビンゴ・リーチ真偽の自動検算」（不正ビンゴ申告の完全無効化）
         let previousStatus = existingPlayer?.status
+        // カード不一致時は、参加者の穴位置が別カードのものなので検算に使わない（誤ったリーチ/ビンゴ通知を防止）
+        var trustedPayload = payload
+        if didDetectCardMismatch {
+            trustedPayload.punchedIndices = []
+        }
         let verifiedPayload = buildVerifiedPlayerPayload(
-            from: payload,
+            from: trustedPayload,
             effectiveName: effectiveName,
             lockedCardNumbers: lockedCardNumbers
         )

@@ -579,4 +579,41 @@ final class BingoMasterTests: XCTestCase {
     func testMultipeerMaxPlayerPeersIsSeven() {
         XCTAssertEqual(MultipeerSyncManager.maxPlayerPeers, 7)
     }
+
+    @MainActor
+    func testPlayerClearsStalePunchesWhenHostDrawnNumbersShrink() {
+        let storage = InMemoryBingoStorage()
+        let sync = MockBingoSyncManager()
+        let playerVM = PlayerViewModel(syncManager: sync, storage: storage, audioPlayer: MockBingoAudioPlayer())
+        let cardNumbers = playerVM.cardCells.map { $0.number }
+        // 中央行（10, 11, [12=FREE], 13, 14）を開けてビンゴにする
+        let rowNumbers = [cardNumbers[10], cardNumbers[11], cardNumbers[13], cardNumbers[14]]
+
+        playerVM.handleReceivedHostPayload(HostToPlayerPayload(
+            action: .drawNumber,
+            hostID: "host-real",
+            gameSessionID: "session-1",
+            latestNumber: rowNumbers.last,
+            drawnNumbers: rowNumbers,
+            lockedPlayerCards: [playerVM.playerID: cardNumbers]
+        ))
+        [10, 11, 13, 14].forEach { playerVM.tapCell(at: $0) }
+        XCTAssertEqual(playerVM.evaluation.status, .bingo)
+
+        // 同じセッションで司会者が過去履歴を復元し、出目が1球だけに戻った
+        playerVM.handleReceivedHostPayload(HostToPlayerPayload(
+            action: .drawNumber,
+            hostID: "host-real",
+            gameSessionID: "session-1",
+            latestNumber: rowNumbers[0],
+            drawnNumbers: [rowNumbers[0]],
+            lockedPlayerCards: [playerVM.playerID: cardNumbers]
+        ))
+
+        XCTAssertTrue(playerVM.cardCells[10].isPunched, "出目に残っている番号は開いたままであること")
+        XCTAssertFalse(playerVM.cardCells[11].isPunched, "出目から消えた番号は閉じること")
+        XCTAssertFalse(playerVM.cardCells[13].isPunched)
+        XCTAssertFalse(playerVM.cardCells[14].isPunched)
+        XCTAssertNotEqual(playerVM.evaluation.status, .bingo, "偽ビンゴが残らないこと")
+    }
 }

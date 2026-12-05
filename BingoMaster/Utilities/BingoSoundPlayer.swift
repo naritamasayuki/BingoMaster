@@ -6,6 +6,8 @@ import UIKit
 /// ユニットテスト実行時に実機スピーカーやバイブレーションを鳴らさずに検証できるよう分離している。
 @MainActor
 protocol BingoAudioPlaying: AnyObject {
+    var isSoundEnabled: Bool { get set }
+    func configureForRole(_ isHost: Bool)
     func playSpinTick()
     func playNumberDecided()
     func playPunchCell()
@@ -16,6 +18,10 @@ protocol BingoAudioPlaying: AnyObject {
 @MainActor
 final class BingoSoundPlayer: BingoAudioPlaying {
     static let shared = BingoSoundPlayer()
+
+    var isSoundEnabled: Bool = true
+    private var isHostAudioMode: Bool = true
+    private var interruptionObserver: NSObjectProtocol?
 
     private let lightImpact = UIImpactFeedbackGenerator(style: .light)
     private let mediumImpact = UIImpactFeedbackGenerator(style: .medium)
@@ -37,14 +43,22 @@ final class BingoSoundPlayer: BingoAudioPlaying {
         heavyImpact.prepare()
         notificationGenerator.prepare()
 
-        configureAudioSession()
+        configureAudioSession(isHost: true)
+        observeAudioInterruptions()
         prepareSynthesizedSounds()
     }
 
-    private func configureAudioSession() {
+    /// 司会者はマナーモードでも会場全体に鳴る .playback、参加者は周囲への配慮で消音スイッチに従う .ambient を使用する
+    func configureForRole(_ isHost: Bool) {
+        isHostAudioMode = isHost
+        configureAudioSession(isHost: isHost)
+    }
+
+    private func configureAudioSession(isHost: Bool) {
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            let category: AVAudioSession.Category = isHost ? .playback : .ambient
+            try session.setCategory(category, mode: .default, options: [.mixWithOthers])
             try session.setActive(true)
         } catch {
             BingoLogger.logError(
@@ -52,6 +66,26 @@ final class BingoSoundPlayer: BingoAudioPlaying {
                 context: "AVAudioSessionの初期化に失敗しました（システムサウンドへフォールバックします）",
                 error: error
             )
+        }
+    }
+
+    /// 電話着信やアラーム等の割り込み終了後にオーディオセッションを自動復帰させる
+    private func observeAudioInterruptions() {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let userInfo = notification.userInfo,
+                  let typeValue = userInfo[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  let type = AVAudioSession.InterruptionType(rawValue: typeValue),
+                  type == .ended else {
+                return
+            }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.configureAudioSession(isHost: self.isHostAudioMode)
+            }
         }
     }
 
@@ -135,57 +169,67 @@ final class BingoSoundPlayer: BingoAudioPlaying {
     }
 
     func playSpinTick() {
-        if !tickPlayers.isEmpty {
-            let player = tickPlayers[currentTickPlayerIndex]
-            currentTickPlayerIndex = (currentTickPlayerIndex + 1) % tickPlayers.count
-            player.currentTime = 0
-            player.play()
-        } else {
-            AudioServicesPlaySystemSound(1104)
+        if isSoundEnabled {
+            if !tickPlayers.isEmpty {
+                let player = tickPlayers[currentTickPlayerIndex]
+                currentTickPlayerIndex = (currentTickPlayerIndex + 1) % tickPlayers.count
+                player.currentTime = 0
+                player.play()
+            } else {
+                AudioServicesPlaySystemSound(1104)
+            }
         }
         lightImpact.impactOccurred()
         lightImpact.prepare()
     }
 
     func playNumberDecided() {
-        if let player = decidedPlayer {
-            player.currentTime = 0
-            player.play()
-        } else {
-            AudioServicesPlaySystemSound(1025)
+        if isSoundEnabled {
+            if let player = decidedPlayer {
+                player.currentTime = 0
+                player.play()
+            } else {
+                AudioServicesPlaySystemSound(1025)
+            }
         }
         mediumImpact.impactOccurred()
         mediumImpact.prepare()
     }
 
     func playPunchCell() {
-        if let player = punchPlayer {
-            player.currentTime = 0
-            player.play()
-        } else {
-            AudioServicesPlaySystemSound(1105)
+        if isSoundEnabled {
+            if let player = punchPlayer {
+                player.currentTime = 0
+                player.play()
+            } else {
+                AudioServicesPlaySystemSound(1105)
+            }
         }
         heavyImpact.impactOccurred()
         heavyImpact.prepare()
     }
 
     func playReachEffect() {
-        if let player = reachPlayer {
-            player.currentTime = 0
-            player.play()
-        } else {
-            AudioServicesPlaySystemSound(1009)
+        if isSoundEnabled {
+            if let player = reachPlayer {
+                player.currentTime = 0
+                player.play()
+            } else {
+                AudioServicesPlaySystemSound(1009)
+            }
         }
         notificationGenerator.notificationOccurred(.warning)
         notificationGenerator.prepare()
     }
 
     func playBingoEffect() {
-        if let player = bingoPlayer {
-            player.currentTime = 0
-            player.play()
-        } else {
-            AudioServicesPlaySystemSound(1026)
+        if isSoundEnabled {
+            if let player = bingoPlayer {
+                player.currentTime = 0
+                player.play()
+            } else {
+                AudioServicesPlaySystemSound(1026)
+            }
         }
         notificationGenerator.notificationOccurred(.success)
         notificationGenerator.prepare()

@@ -127,6 +127,8 @@ final class HostViewModel: ObservableObject {
     @Published var showFirstResetConfirmationAlert: Bool = false
     @Published var showSecondResetConfirmationAlert: Bool = false
     @Published var showResetCompletedAlert: Bool = false
+    /// 10球以上進行したゲームをリセットした後に App Store レビュー依頼を1回だけ促すフラグ
+    @Published var shouldRequestReview: Bool = false
 
     let syncManager: BingoSyncManaging
     let speaker: BingoSpeechProviding
@@ -310,8 +312,11 @@ final class HostViewModel: ObservableObject {
                 .map { $0.value.playerName }
         )
         if otherNames.contains(fallbackName) {
-            let shortSuffix = String(playerKey.prefix(4))
-            return "\(fallbackName)(\(shortSuffix))"
+            var suffixNumber = 2
+            while otherNames.contains("\(fallbackName)(\(suffixNumber))") {
+                suffixNumber += 1
+            }
+            return "\(fallbackName)(\(suffixNumber))"
         }
         return fallbackName
     }
@@ -537,6 +542,7 @@ final class HostViewModel: ObservableObject {
         showSecondResetConfirmationAlert = false
         speaker.stopSpeaking()
 
+        let previousDrawnCount = drawnNumbers.count
         if !drawnNumbers.isEmpty || !playerStatuses.isEmpty {
             storage.archiveGameHistory(
                 drawnNumbers,
@@ -564,6 +570,9 @@ final class HostViewModel: ObservableObject {
         )
         syncManager.sendHostPayload(resetPayload)
 
+        if previousDrawnCount >= 10 {
+            shouldRequestReview = true
+        }
         showResetCompletedAlert = true
         BingoLogger.logInfo(BingoLogger.game, message: "司会者がゲームをリセットし、新しいセッション(\(gameSessionID))を開始しました")
     }
@@ -573,6 +582,15 @@ final class HostViewModel: ObservableObject {
         guard !isSpinning else { return }
         stopAutoDraw()
         speaker.stopSpeaking()
+
+        // 進行中のゲームがある場合は上書き前に必ず履歴へ退避し、データ消失を防ぐ
+        if !drawnNumbers.isEmpty || !playerStatuses.isEmpty {
+            storage.archiveGameHistory(
+                drawnNumbers,
+                players: Array(playerStatuses.values)
+            )
+            pastGameHistory = storage.loadPastGameHistory()
+        }
 
         drawnNumbers = record.drawnNumbers
         displayNumber = record.drawnNumbers.last

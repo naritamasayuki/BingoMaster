@@ -78,6 +78,8 @@ protocol BingoStorageProviding {
     func loadPlayerCardCells() -> [BingoCardCell]?
     func savePlayerIsAutoPunch(_ isAutoPunch: Bool)
     func loadPlayerIsAutoPunch() -> Bool
+    func savePlayerIsSoundEnabled(_ isEnabled: Bool)
+    func loadPlayerIsSoundEnabled() -> Bool
     func savePlayerName(_ name: String)
     func loadPlayerName() -> String?
     func clearPlayerCardCells()
@@ -126,6 +128,8 @@ struct DefaultBingoStorage: BingoStorageProviding {
     func loadPlayerCardCells() -> [BingoCardCell]? { BingoStorage.loadPlayerCardCells() }
     func savePlayerIsAutoPunch(_ isAutoPunch: Bool) { BingoStorage.savePlayerIsAutoPunch(isAutoPunch) }
     func loadPlayerIsAutoPunch() -> Bool { BingoStorage.loadPlayerIsAutoPunch() }
+    func savePlayerIsSoundEnabled(_ isEnabled: Bool) { BingoStorage.savePlayerIsSoundEnabled(isEnabled) }
+    func loadPlayerIsSoundEnabled() -> Bool { BingoStorage.loadPlayerIsSoundEnabled() }
     func savePlayerName(_ name: String) { BingoStorage.savePlayerName(name) }
     func loadPlayerName() -> String? { BingoStorage.loadPlayerName() }
     func clearPlayerCardCells() { BingoStorage.clearPlayerCardCells() }
@@ -173,8 +177,11 @@ enum BingoStorage {
     private static let playerGameSessionIDKey = "BingoMaster.player.gameSessionID"
     private static let playerDrawnNumbersKey = "BingoMaster.player.drawnNumbers"
     private static let playerIsAutoPunchKey = "BingoMaster.player.isAutoPunch"
+    private static let playerIsSoundEnabledKey = "BingoMaster.player.isSoundEnabled"
     private static let playerNameKey = "BingoMaster.player.playerName"
     private static let playerPastGameHistoryKey = "BingoMaster.player.pastGameHistory"
+    private static let hasSeenLocalNetworkGuideKey = "BingoMaster.hasSeenLocalNetworkGuide"
+    private static let lastReviewedAppVersionKey = "BingoMaster.lastReviewedAppVersion"
 
     /// DateFormatter の生成コストは高いため、一覧スクロール時のフレーム落ちを防ぐ目的で静的キャッシュして再利用する
     private static let japaneseDateFormatter: DateFormatter = {
@@ -514,5 +521,36 @@ enum BingoStorage {
 
     static func loadPlayerPastGameHistory() -> [PastPlayerGameRecord] {
         loadCodable([PastPlayerGameRecord].self, forKey: playerPastGameHistoryKey) ?? []
+    }
+
+    static func savePlayerIsSoundEnabled(_ isEnabled: Bool) {
+        UserDefaults.standard.set(isEnabled, forKey: playerIsSoundEnabledKey)
+    }
+
+    static func loadPlayerIsSoundEnabled() -> Bool {
+        if UserDefaults.standard.object(forKey: playerIsSoundEnabledKey) == nil {
+            return true
+        }
+        return UserDefaults.standard.bool(forKey: playerIsSoundEnabledKey)
+    }
+
+    // MARK: - Local Network Guide & Review Prompt Tracking
+
+    static func hasSeenLocalNetworkGuide() -> Bool {
+        UserDefaults.standard.bool(forKey: hasSeenLocalNetworkGuideKey)
+    }
+
+    static func markLocalNetworkGuideSeen() {
+        UserDefaults.standard.set(true, forKey: hasSeenLocalNetworkGuideKey)
+    }
+
+    static func shouldRequestReviewForCurrentVersion() -> Bool {
+        let currentVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0"
+        return UserDefaults.standard.string(forKey: lastReviewedAppVersionKey) != currentVersion
+    }
+
+    static func markReviewRequestedForCurrentVersion() {
+        let currentVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0"
+        UserDefaults.standard.set(currentVersion, forKey: lastReviewedAppVersionKey)
     }
 }

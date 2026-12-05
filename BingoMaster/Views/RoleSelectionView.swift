@@ -10,6 +10,8 @@ struct RoleSelectionView: View {
     @State private var showTermsAndPrivacySheet: Bool = false
     @State private var showBugReportSheet: Bool = false
     @State private var showPartyGoodsSheet: Bool = false
+    @State private var pendingRoleAfterGuide: MultipeerSyncManager.Role?
+    @State private var showLocalNetworkGuideAlert: Bool = false
 
     var body: some View {
         NavigationStack {
@@ -67,6 +69,27 @@ struct RoleSelectionView: View {
         .sheet(isPresented: $showPartyGoodsSheet) {
             PartyGoodsSheetView()
         }
+        .alert("ローカルネットワークの許可について", isPresented: $showLocalNetworkGuideAlert) {
+            Button("つぎへ（はじめる）") {
+                BingoStorage.markLocalNetworkGuideSeen()
+                if let targetRole = pendingRoleAfterGuide {
+                    pendingRoleAfterGuide = nil
+                    switch targetRole {
+                    case .host:
+                        enterHostMode()
+                    case .player:
+                        enterPlayerMode()
+                    case .none:
+                        break
+                    }
+                }
+            }
+            Button("キャンセル", role: .cancel) {
+                pendingRoleAfterGuide = nil
+            }
+        } message: {
+            Text("近くの端末と出目を自動同期するため、次に出るiOSの確認画面で「許可」を押してください。")
+        }
     }
 
     // MARK: - 起動画面メニュー
@@ -113,7 +136,7 @@ struct RoleSelectionView: View {
                     VStack(spacing: 16) {
                         // 1. 司会者（ホスト）ボタン
                         Button {
-                            enterHostMode()
+                            requestEnterRole(.host)
                         } label: {
                             roleCardView(
                                 iconName: "mic.fill",
@@ -127,7 +150,7 @@ struct RoleSelectionView: View {
 
                         // 2. 参加者（プレイヤー）ボタン
                         Button {
-                            enterPlayerMode()
+                            requestEnterRole(.player)
                         } label: {
                             roleCardView(
                                 iconName: "square.grid.3x3.fill",
@@ -309,8 +332,26 @@ struct RoleSelectionView: View {
 
     // MARK: - モード切替制御
 
+    private func requestEnterRole(_ role: MultipeerSyncManager.Role) {
+        if !BingoStorage.hasSeenLocalNetworkGuide() {
+            pendingRoleAfterGuide = role
+            showLocalNetworkGuideAlert = true
+            return
+        }
+        switch role {
+        case .host:
+            enterHostMode()
+        case .player:
+            enterPlayerMode()
+        case .none:
+            break
+        }
+    }
+
     private func enterHostMode() {
         BingoStorage.saveActiveRole("host")
+        BingoSoundPlayer.shared.configureForRole(true)
+        BingoSoundPlayer.shared.isSoundEnabled = true
         syncManager.startHosting()
         let vm = HostViewModel(syncManager: syncManager)
         self.hostViewModel = vm
@@ -319,6 +360,7 @@ struct RoleSelectionView: View {
 
     private func enterPlayerMode() {
         BingoStorage.saveActiveRole("player")
+        BingoSoundPlayer.shared.configureForRole(false)
         syncManager.startBrowsing()
         let vm = PlayerViewModel(syncManager: syncManager)
         self.playerViewModel = vm

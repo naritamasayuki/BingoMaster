@@ -1,12 +1,16 @@
+import StoreKit
 import SwiftUI
 
 struct PlayerScreenView: View {
+    @Environment(\.requestReview) private var requestReview
     @ObservedObject var viewModel: PlayerViewModel
     @ObservedObject var syncManager: MultipeerSyncManager
     let onExitRole: () -> Void
 
     @State private var isEditingName: Bool = false
     @State private var draftName: String = ""
+    @State private var roomCodeInput: String = ""
+    @State private var roomCodeNotFoundMessage: Bool = false
     @State private var pulseAnimation: Bool = false
     @State private var showPastHistorySheet: Bool = false
     @State private var showBugReportSheet: Bool = false
@@ -22,7 +26,17 @@ struct PlayerScreenView: View {
                     // 1. 接続ステータス＆司会者の最新出目バー
                     connectionAndLatestNumberHeader
 
-                    // 2. 「⚡ 自動穴あけモード」切替トグル＆操作ガイド
+                    // 1b. 複数司会者が見つかった場合の選択カード（混線防止）
+                    if syncManager.connectedPeerNames.isEmpty && syncManager.discoveredHosts.count >= 2 {
+                        discoveredHostsSelectionCard
+                    }
+
+                    // 1c. 通信エラーまたは15秒未接続時のトラブルシュート案内
+                    if syncManager.connectedPeerNames.isEmpty && (syncManager.discoveryErrorMessage != nil || syncManager.isSearchTimedOut) {
+                        connectionTroubleshootCard
+                    }
+
+                    // 2. 「⚡ 自動穴あけモード」＆効果音トグル＆操作ガイド
                     autoPunchToggleSection
 
                     // 3. 手動モード時の「🎯 タップして開ける！」通知バナー
@@ -92,6 +106,21 @@ struct PlayerScreenView: View {
             withAnimation(.easeInOut(duration: 0.75).repeatForever(autoreverses: true)) {
                 pulseAnimation = true
             }
+            if viewModel.needsInitialNicknameSetup && !viewModel.isGameInProgress {
+                draftName = ""
+                isEditingName = true
+            }
+        }
+        .onChange(of: viewModel.shouldRequestReview) { shouldRequest in
+            guard shouldRequest else { return }
+            viewModel.shouldRequestReview = false
+            if BingoStorage.shouldRequestReviewForCurrentVersion() {
+                BingoStorage.markReviewRequestedForCurrentVersion()
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    requestReview()
+                }
+            }
         }
         .alert("ゲームから退出しますか？", isPresented: $showLeaveGameAlert) {
             Button("いいえ", role: .cancel) {}
@@ -115,9 +144,11 @@ struct PlayerScreenView: View {
         } message: {
             Text(viewModel.antiCheatAlertMessage ?? "")
         }
-        .alert("ニックネーム変更", isPresented: $isEditingName) {
-            TextField("表示名を入力", text: $draftName)
-            Button("キャンセル", role: .cancel) {}
+        .alert("ニックネーム設定", isPresented: $isEditingName) {
+            TextField("表示名を入力（例: たろう）", text: $draftName)
+            Button("キャンセル", role: .cancel) {
+                viewModel.needsInitialNicknameSetup = false
+            }
             Button("保存") {
                 viewModel.updatePlayerName(draftName)
             }
@@ -159,7 +190,7 @@ struct PlayerScreenView: View {
                         .foregroundStyle(isConnected ? Color.primary : Color.secondary)
 
                     HStack(spacing: 3) {
-                        Image(systemName: "checkmark.icloud.fill")
+                        Image(systemName: "externaldrive.fill.badge.checkmark")
                             .font(.caption2)
                             .foregroundStyle(.green)
                         Text("自動保存中")
@@ -169,9 +200,16 @@ struct PlayerScreenView: View {
                     .padding(.leading, 4)
                 }
 
-                Text("参加者名: \(viewModel.playerName)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Text("参加者名: \(viewModel.playerName)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    if let roomCode = syncManager.connectedHostRoomCode, !roomCode.isEmpty {
+                        Text("ルーム \(roomCode)")
+                            .font(.caption2.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.indigo)
+                    }
+                }
 
                 HStack(spacing: 8) {
                     statusBadge(
@@ -238,8 +276,110 @@ struct PlayerScreenView: View {
         .clipShape(Capsule())
     }
 
+    private var discoveredHostsSelectionCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("複数の司会者が見つかりました", systemImage: "person.2.wave.2.fill")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.indigo)
+
+            Text("参加したい会場の司会者を選ぶか、司会者画面の4桁ルームコードを入力してください。")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 8) {
+                TextField("4桁ルームコード", text: $roomCodeInput)
+                    .keyboardType(.numberPad)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.subheadline.monospacedDigit())
+                Button("接続") {
+                    let matched = syncManager.connectByRoomCode(roomCodeInput)
+                    roomCodeNotFoundMessage = !matched
+                    if matched {
+                        roomCodeInput = ""
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.indigo)
+                .disabled(roomCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+
+            if roomCodeNotFoundMessage {
+                Text("入力されたルームコードの司会者が見つかりませんでした。")
+                    .font(.caption2)
+                    .foregroundStyle(.red)
+            }
+
+            ForEach(syncManager.discoveredHosts) { host in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(host.displayName)
+                            .font(.caption.weight(.bold))
+                        if !host.roomCode.isEmpty {
+                            Text("ルームコード: \(host.roomCode)")
+                                .font(.caption2.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(.indigo)
+                        }
+                    }
+                    Spacer()
+                    Button("この司会者に参加") {
+                        roomCodeNotFoundMessage = false
+                        syncManager.connectToHost(host)
+                    }
+                    .font(.caption.weight(.bold))
+                    .buttonStyle(.borderedProminent)
+                }
+                .padding(8)
+                .background(Color(uiColor: .tertiarySystemGroupedBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var connectionTroubleshootCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("司会者につながらない時は", systemImage: "wifi.exclamationmark")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.orange)
+
+            if let errorMessage = syncManager.discoveryErrorMessage {
+                Text(errorMessage)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.red)
+            }
+
+            Text("・司会者と同じ Wi-Fi に接続し、Bluetooth をオンにしてください。\n・「設定 > プライバシーとセキュリティ > ローカルネットワーク > ビンゴマスター」がオンになっているかご確認ください。")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineSpacing(2)
+
+            HStack(spacing: 10) {
+                Button("設定アプリを開く") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                .font(.caption.weight(.bold))
+                .buttonStyle(.borderedProminent)
+                .tint(.orange)
+
+                Button("再探索する") {
+                    syncManager.restartDiscoveryIfNeeded()
+                }
+                .font(.caption.weight(.bold))
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.10))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
     private var autoPunchToggleSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Toggle(isOn: $viewModel.isAutoPunch) {
                 HStack(spacing: 6) {
                     Text("⚡ 自動穴あけモード")
@@ -258,6 +398,18 @@ struct PlayerScreenView: View {
             )
             .font(.caption2)
             .foregroundStyle(.secondary)
+
+            Divider()
+
+            Toggle(isOn: $viewModel.isSoundEnabled) {
+                Label(
+                    viewModel.isSoundEnabled ? String(localized: "効果音オン（マナーモード時は自動消音）") : String(localized: "効果音オフ（バイブのみ）"),
+                    systemImage: viewModel.isSoundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill"
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.primary)
+            }
+            .tint(.green)
         }
         .padding(12)
         .background(Color(uiColor: .secondarySystemGroupedBackground))

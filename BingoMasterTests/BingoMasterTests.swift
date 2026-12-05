@@ -17,6 +17,7 @@ final class InMemoryBingoStorage: BingoStorageProviding {
     var playerID: String = "test-player-id-0001"
     var playerCardCells: [BingoCardCell]?
     var playerIsAutoPunch: Bool = false
+    var playerIsSoundEnabled: Bool = true
     var playerName: String? = "テスト太郎"
     var playerLockedHostID: String?
     var playerGameSessionID: String?
@@ -60,6 +61,8 @@ final class InMemoryBingoStorage: BingoStorageProviding {
     func loadPlayerCardCells() -> [BingoCardCell]? { playerCardCells }
     func savePlayerIsAutoPunch(_ isAutoPunch: Bool) { playerIsAutoPunch = isAutoPunch }
     func loadPlayerIsAutoPunch() -> Bool { playerIsAutoPunch }
+    func savePlayerIsSoundEnabled(_ isEnabled: Bool) { playerIsSoundEnabled = isEnabled }
+    func loadPlayerIsSoundEnabled() -> Bool { playerIsSoundEnabled }
     func savePlayerName(_ name: String) { playerName = name }
     func loadPlayerName() -> String? { playerName }
     func clearPlayerCardCells() {
@@ -124,12 +127,15 @@ final class MockBingoSyncManager: BingoSyncManaging {
 
 @MainActor
 final class MockBingoAudioPlayer: BingoAudioPlaying {
+    var isSoundEnabled: Bool = true
+    private(set) var lastConfiguredIsHost: Bool?
     private(set) var spinTickCount = 0
     private(set) var numberDecidedCount = 0
     private(set) var punchCellCount = 0
     private(set) var reachEffectCount = 0
     private(set) var bingoEffectCount = 0
 
+    func configureForRole(_ isHost: Bool) { lastConfiguredIsHost = isHost }
     func playSpinTick() { spinTickCount += 1 }
     func playNumberDecided() { numberDecidedCount += 1 }
     func playPunchCell() { punchCellCount += 1 }
@@ -615,5 +621,96 @@ final class BingoMasterTests: XCTestCase {
         XCTAssertFalse(playerVM.cardCells[13].isPunched)
         XCTAssertFalse(playerVM.cardCells[14].isPunched)
         XCTAssertNotEqual(playerVM.evaluation.status, .bingo, "偽ビンゴが残らないこと")
+    }
+
+    @MainActor
+    func testHostRestoreFromPastRecordArchivesCurrentGameFirst() {
+        let storage = InMemoryBingoStorage()
+        storage.hostDrawnNumbers = [5, 18, 33]
+        let sync = MockBingoSyncManager()
+        let hostVM = HostViewModel(
+            syncManager: sync,
+            storage: storage,
+            audioPlayer: MockBingoAudioPlayer(),
+            speaker: MockBingoSpeaker()
+        )
+        let pastRecord = PastGameRecord(drawnNumbers: [1, 2], players: [])
+
+        hostVM.restoreFromPastRecord(pastRecord)
+
+        XCTAssertEqual(hostVM.drawnNumbers, [1, 2], "選択した過去履歴の出目が復元されること")
+        XCTAssertEqual(hostVM.pastGameHistory.count, 1, "上書き前に進行中ゲームが履歴へ自動退避されること")
+        XCTAssertEqual(hostVM.pastGameHistory.first?.drawnNumbers, [5, 18, 33])
+    }
+
+    @MainActor
+    func testHostDuplicatePlayerNamesUseSequentialSuffixAndSpeakerStripsIt() {
+        let storage = InMemoryBingoStorage()
+        let sync = MockBingoSyncManager()
+        let hostVM = HostViewModel(
+            syncManager: sync,
+            storage: storage,
+            audioPlayer: MockBingoAudioPlayer(),
+            speaker: MockBingoSpeaker()
+        )
+        let card1 = BingoLogic.generateCard().map { $0.number }
+        let card2 = BingoLogic.generateCard().map { $0.number }
+
+        hostVM.handleReceivedPlayerPayload(PlayerToHostPayload(
+            playerID: "p-1",
+            playerName: "たろう",
+            status: .normal,
+            bingoLineCount: 0,
+            reachLineCount: 0,
+            cardNumbers: card1,
+            punchedIndices: [12],
+            requestSync: false
+        ))
+        hostVM.handleReceivedPlayerPayload(PlayerToHostPayload(
+            playerID: "p-2",
+            playerName: "たろう",
+            status: .normal,
+            bingoLineCount: 0,
+            reachLineCount: 0,
+            cardNumbers: card2,
+            punchedIndices: [12],
+            requestSync: false
+        ))
+
+        XCTAssertEqual(hostVM.playerStatuses["p-1"]?.playerName, "たろう")
+        XCTAssertEqual(hostVM.playerStatuses["p-2"]?.playerName, "たろう(2)", "重複名は連番(2)が付与されること")
+        XCTAssertEqual(BingoSpeaker.sanitizedSpokenName(from: "たろう(2)"), "たろう", "読み上げ時は連番接尾辞が除去されること")
+        XCTAssertEqual(BingoSpeaker.sanitizedSpokenName(from: "iPhone(3F2A)"), "iPhone")
+    }
+
+    @MainActor
+    func testPlayerInitialNicknamePromptAndSoundSettingPersistence() {
+        let storage = InMemoryBingoStorage()
+        storage.playerName = nil
+        let sync = MockBingoSyncManager()
+        let audio = MockBingoAudioPlayer()
+        let playerVM = PlayerViewModel(syncManager: sync, storage: storage, audioPlayer: audio)
+
+        XCTAssertTrue(playerVM.needsInitialNicknameSetup, "名前未設定時は初回ニックネーム設定が促されること")
+        XCTAssertTrue(playerVM.isSoundEnabled)
+        XCTAssertTrue(audio.isSoundEnabled)
+
+        playerVM.updatePlayerName("はなこ")
+        XCTAssertFalse(playerVM.needsInitialNicknameSetup)
+        XCTAssertEqual(playerVM.playerName, "はなこ")
+
+        playerVM.isSoundEnabled = false
+        XCTAssertFalse(storage.playerIsSoundEnabled)
+        XCTAssertFalse(audio.isSoundEnabled)
+    }
+
+    @MainActor
+    func testHostGeneratesFourDigitRoomCodeOnStartHosting() {
+        let manager = MultipeerSyncManager()
+        manager.startHosting()
+        XCTAssertEqual(manager.roomCode.count, 4, "4桁のルームコードが生成されること")
+        XCTAssertNotNil(Int(manager.roomCode), "ルームコードは4桁の数字であること")
+        manager.stop()
+        XCTAssertTrue(manager.roomCode.isEmpty, "stop() でルームコードがクリアされること")
     }
 }

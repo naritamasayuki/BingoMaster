@@ -106,13 +106,24 @@ final class BingoSpeaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
         return nil
     }
 
+    /// 重複回避用の連番・ID接尾辞（例: "太郎(2)", "iPhone(3F2A)"）を音声読み上げ時のみ取り除く
+    nonisolated static func sanitizedSpokenName(from displayName: String) -> String {
+        let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let range = trimmed.range(of: #"\s*\([0-9A-Za-z]{1,6}\)$"#, options: .regularExpression) else {
+            return trimmed
+        }
+        let stripped = String(trimmed[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return stripped.isEmpty ? trimmed : stripped
+    }
+
     func speakPlayerStatus(playerName: String, status: PlayerToHostPayload.PlayerStatus) {
+        let spokenName = Self.sanitizedSpokenName(from: playerName)
         let announcement: String
         switch status {
         case .reach:
-            announcement = String(localized: "おっと、\(playerName)さんがリーチになりました〜！")
+            announcement = String(localized: "おっと、\(spokenName)さんがリーチになりました〜！")
         case .bingo:
-            announcement = String(localized: "おめでとうございます！\(playerName)さん、ビンゴ達成です！")
+            announcement = String(localized: "おめでとうございます！\(spokenName)さん、ビンゴ達成です！")
         case .normal:
             return
         }

@@ -14,6 +14,19 @@ final class PlayerViewModel: ObservableObject {
         }
     }
 
+    /// 参加者側の効果音オン／オフ（マナーモード尊重の .ambient に加え、会場で手動ミュートも可能）
+    @Published var isSoundEnabled: Bool = true {
+        didSet {
+            storage.savePlayerIsSoundEnabled(isSoundEnabled)
+            audioPlayer.isSoundEnabled = isSoundEnabled
+        }
+    }
+
+    /// 初回起動時にデフォルト名「iPhone」のままにならないよう、ニックネーム設定を促すフラグ
+    @Published var needsInitialNicknameSetup: Bool = false
+    /// ビンゴ達成時に App Store レビュー依頼を促すフラグ
+    @Published var shouldRequestReview: Bool = false
+
     @Published var playerName: String
     @Published private(set) var latestDrawnNumber: Int?
     @Published private(set) var drawnNumbers: [Int] = []
@@ -66,10 +79,15 @@ final class PlayerViewModel: ObservableObject {
         if let savedName = storage.loadPlayerName()?.trimmingCharacters(in: .whitespacesAndNewlines),
            !savedName.isEmpty {
             self.playerName = savedName
+            self.needsInitialNicknameSetup = false
         } else {
             self.playerName = UIDevice.current.name
+            self.needsInitialNicknameSetup = true
         }
         self.isAutoPunch = storage.loadPlayerIsAutoPunch()
+        let savedSoundEnabled = storage.loadPlayerIsSoundEnabled()
+        self.isSoundEnabled = savedSoundEnabled
+        audioPlayer.isSoundEnabled = savedSoundEnabled
         self.currentGameSessionID = storage.loadPlayerGameSessionID()
         self.lockedHostID = storage.loadPlayerLockedHostID()
         self.pastGameHistory = storage.loadPlayerPastGameHistory()
@@ -115,6 +133,7 @@ final class PlayerViewModel: ObservableObject {
         // 極端に長い文字列によるUI崩れやペイロード肥大化を防ぐため最大24文字に制限する
         let safeName = String(trimmed.prefix(24))
         playerName = safeName
+        needsInitialNicknameSetup = false
         storage.savePlayerName(safeName)
         sendStatusToHost(status: evaluation.status, reachCount: evaluation.reachLineCount)
     }
@@ -383,6 +402,7 @@ final class PlayerViewModel: ObservableObject {
             audioPlayer.playBingoEffect()
             celebrationBannerText = String(localized: "🎊 ビンゴ達成！（\(newEvaluation.bingoLineCount)ライン）🎊")
             showConfetti = true
+            shouldRequestReview = true
         } else if didAchieveNewReach {
             audioPlayer.playReachEffect()
             celebrationBannerText = String(localized: "🔥 リーチ！（\(newEvaluation.reachLineCount)ライン）🔥")

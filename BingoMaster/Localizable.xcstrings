@@ -6193,6 +6193,696 @@
           }
         }
       }
+    },
+    "近距離通信の開始に失敗しました。Wi-Fi・Bluetooth、および「設定 > プライバシーとセキュリティ > ローカルネットワーク」の許可をご確認ください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to start local P2P sharing. Please check Wi-Fi, Bluetooth, and Settings > Privacy & Security > Local Network."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启动近距离通信失败。请检查 Wi-Fi、蓝牙以及「设置 > 隐私与安全性 > 本地网络」权限。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟動近距離通訊失敗。請檢查 Wi-Fi、藍牙以及「設定 > 隱私權與安全性 > 區域網路」權限。"
+          }
+        }
+      }
+    },
+    "司会者の検索を開始できませんでした。Wi-Fi・Bluetooth、および「設定 > プライバシーとセキュリティ > ローカルネットワーク」の許可をご確認ください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not start searching for a host. Please check Wi-Fi, Bluetooth, and Settings > Privacy & Security > Local Network."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法开始搜索主持人。请检查 Wi-Fi、蓝牙以及「设置 > 隐私与安全性 > 本地网络」权限。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法開始搜尋主持人。請檢查 Wi-Fi、藍牙以及「設定 > 隱私權與安全性 > 區域網路」權限。"
+          }
+        }
+      }
+    },
+    "ローカルネットワークの許可について": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local Network Permission"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关于本地网络权限"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關於區域網路權限"
+          }
+        }
+      }
+    },
+    "つぎへ（はじめる）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续（开始）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續（開始）"
+          }
+        }
+      }
+    },
+    "近くの端末と出目を自動同期するため、次に出るiOSの確認画面で「許可」を押してください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To automatically sync drawn numbers with nearby devices, please tap Allow on the next iOS permission prompt."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为了与附近的设备自动同步开奖号码，请在接下来的 iOS 权限提示中点击「允许」。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "為了與附近的裝置自動同步開獎號碼，請在接下來的 iOS 權限提示中點擊「允許」。"
+          }
+        }
+      }
+    },
+    "ルームコード": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room Code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "房间号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "房間代碼"
+          }
+        }
+      }
+    },
+    "複数の司会者がいる時はこの番号を案内": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share this code if multiple hosts are nearby"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附近有多位主持人时请告知此号码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附近有多位主持人時請告知此代碼"
+          }
+        }
+      }
+    },
+    "設定アプリを開く": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟設定"
+          }
+        }
+      }
+    },
+    "再試行": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重試"
+          }
+        }
+      }
+    },
+    "この履歴を復元しますか？": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore this game record?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要恢复此历史记录吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要還原此歷史紀錄嗎？"
+          }
+        }
+      }
+    },
+    "復元する": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還原"
+          }
+        }
+      }
+    },
+    "現在進行中のゲームがある場合は自動的に履歴へ保存したうえで、選択した履歴の出目と参加者状態を復元します。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any game currently in progress will be saved to history automatically before restoring the selected record."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "若当前有进行中的游戏，系统将先自动保存到历史记录，再恢复所选记录的开奖号码与参与者状态。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "若目前有進行中的遊戲，系統會先自動儲存至歷史紀錄，再還原所選紀錄的開獎號碼與參與者狀態。"
+          }
+        }
+      }
+    },
+    "この会場のルームコード": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room Code for This Session"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本场房间号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本場房間代碼"
+          }
+        }
+      }
+    },
+    "参加者の手順（かんたん3ステップ）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How to Join (3 Easy Steps)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "参与步骤（简单3步）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "參與步驟（簡單3步）"
+          }
+        }
+      }
+    },
+    "① QRコードからアプリをインストール\n②「参加者（プレイヤー）ではじめる」をタップ\n③ ニックネームを入力して待つ（複数司会者がいる場合はルームコードを選択）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Install the app from the QR code\n2. Tap \"Start as Player\"\n3. Enter your nickname and wait (pick the Room Code if multiple hosts are nearby)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "① 扫描二维码安装应用\n② 点击「以参与者（玩家）开始」\n③ 输入昵称等待连接（有多位主持人时请选择房间号）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "① 掃描 QR Code 安裝應用程式\n② 點擊「以參與者（玩家）開始」\n③ 輸入暱稱等待連線（有多位主持人時請選擇房間代碼）"
+          }
+        }
+      }
+    },
+    "ニックネーム設定": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Nickname"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置昵称"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定暱稱"
+          }
+        }
+      }
+    },
+    "表示名を入力（例: たろう）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter display name (e.g. Alex)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入显示名称（例：小明）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸入顯示名稱（例：小明）"
+          }
+        }
+      }
+    },
+    "ルーム %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "房间 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "房間 %@"
+          }
+        }
+      }
+    },
+    "複数の司会者が見つかりました": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiple Hosts Found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发现多位主持人"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "發現多位主持人"
+          }
+        }
+      }
+    },
+    "参加したい会場の司会者を選ぶか、司会者画面の4桁ルームコードを入力してください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the host for your event or enter the 4-digit room code shown on the host's screen."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择要加入的主持人，或输入主持人屏幕上显示的4位房间号。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請選擇要加入的主持人，或輸入主持人畫面上顯示的4位房間代碼。"
+          }
+        }
+      }
+    },
+    "4桁ルームコード": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4-digit Room Code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4位房间号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4位房間代碼"
+          }
+        }
+      }
+    },
+    "接続": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連線"
+          }
+        }
+      }
+    },
+    "入力されたルームコードの司会者が見つかりませんでした。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No nearby host matched that room code."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到与该房间号匹配的主持人。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到與該房間代碼相符的主持人。"
+          }
+        }
+      }
+    },
+    "ルームコード: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room Code: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "房间号: %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "房間代碼: %@"
+          }
+        }
+      }
+    },
+    "この司会者に参加": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join Host"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入此主持人"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入此主持人"
+          }
+        }
+      }
+    },
+    "司会者につながらない時は": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trouble Connecting to Host?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接到主持人？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法連線至主持人？"
+          }
+        }
+      }
+    },
+    "・司会者と同じ Wi-Fi に接続し、Bluetooth をオンにしてください。\n・「設定 > プライバシーとセキュリティ > ローカルネットワーク > ビンゴマスター」がオンになっているかご確認ください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• Make sure Wi-Fi and Bluetooth are turned on (same Wi-Fi recommended).\n• Check Settings > Privacy & Security > Local Network > Bingo Master is turned ON."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "・请连接与主持人相同的 Wi-Fi 并开启蓝牙。\n・请确认「设置 > 隐私与安全性 > 本地网络 > 宾果大师」已开启。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "・請連線至與主持人相同的 Wi-Fi 並開啟藍牙。\n・請確認「設定 > 隱私權與安全性 > 區域網路 > 賓果大師」已開啟。"
+          }
+        }
+      }
+    },
+    "再探索する": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search Again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新搜索"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新搜尋"
+          }
+        }
+      }
+    },
+    "効果音オン（マナーモード時は自動消音）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound Effects ON (Respects Silent Mode)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音效开启（静音模式自动静音）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音效開啟（靜音模式自動靜音）"
+          }
+        }
+      }
+    },
+    "効果音オフ（バイブのみ）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound Effects OFF (Haptics Only)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音效关闭（仅振动）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音效關閉（僅震動）"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

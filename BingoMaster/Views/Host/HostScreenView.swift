@@ -1,8 +1,10 @@
 import CoreImage.CIFilterBuiltins
+import StoreKit
 import SwiftUI
 import UIKit
 
 struct HostScreenView: View {
+    @Environment(\.requestReview) private var requestReview
     @ObservedObject var viewModel: HostViewModel
     @ObservedObject var syncManager: MultipeerSyncManager
     @ObservedObject private var speaker = BingoSpeaker.shared
@@ -14,6 +16,7 @@ struct HostScreenView: View {
     @State private var showBigScreenMode: Bool = false
     @State private var showInviteQRSheet: Bool = false
     @State private var inspectingPlayer: PlayerToHostPayload?
+    @State private var pendingRestoreRecord: PastGameRecord?
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -137,7 +140,7 @@ struct HostScreenView: View {
         }
         // 参加者招待QRコードシート
         .sheet(isPresented: $showInviteQRSheet) {
-            HostInviteQRSheetView()
+            HostInviteQRSheetView(roomCode: syncManager.roomCode)
         }
         // 大画面プロジェクター表示モード（AirPlay / HDMI投影向け）
         .fullScreenCover(isPresented: $showBigScreenMode) {
@@ -148,6 +151,14 @@ struct HostScreenView: View {
         // イベント進行中に画面が自動スリープしないように制御（fullScreenCover 開閉時の onDisappear で解除されないよう解除処理は行わない）
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
+        }
+        .onChange(of: viewModel.shouldRequestReview) { shouldRequest in
+            guard shouldRequest else { return }
+            viewModel.shouldRequestReview = false
+            if BingoStorage.shouldRequestReviewForCurrentVersion() {
+                BingoStorage.markReviewRequestedForCurrentVersion()
+                requestReview()
+            }
         }
     }
 
@@ -180,13 +191,61 @@ struct HostScreenView: View {
                 Spacer()
 
                 HStack(spacing: 4) {
-                    Image(systemName: "checkmark.icloud.fill")
+                    Image(systemName: "externaldrive.fill.badge.checkmark")
                         .font(.caption2)
                         .foregroundStyle(.green)
                     Text("自動保存中・残り \(viewModel.remainingNumbers.count)/75 球")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.secondary)
                 }
+            }
+
+            if !syncManager.roomCode.isEmpty {
+                HStack(spacing: 8) {
+                    Label("ルームコード", systemImage: "number.square.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.indigo)
+                    Text(syncManager.roomCode)
+                        .font(.subheadline.weight(.black).monospacedDigit())
+                        .foregroundStyle(.indigo)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(Color.indigo.opacity(0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    Spacer()
+                    Text("複数の司会者がいる時はこの番号を案内")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            if let errorMessage = syncManager.discoveryErrorMessage {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(errorMessage, systemImage: "wifi.exclamationmark")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.red)
+                    HStack(spacing: 8) {
+                        Button("設定アプリを開く") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(url)
+                            }
+                        }
+                        .font(.caption2.weight(.bold))
+                        .buttonStyle(.borderedProminent)
+                        .tint(.orange)
+
+                        Button("再試行") {
+                            syncManager.restartDiscoveryIfNeeded()
+                        }
+                        .font(.caption2.weight(.bold))
+                        .buttonStyle(.bordered)
+                    }
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.red.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
 
             if syncManager.rejectedInvitationCount > 0 || peerCount >= MultipeerSyncManager.maxPlayerPeers {
@@ -672,8 +731,7 @@ struct HostScreenView: View {
                         }
 
                         Button {
-                            viewModel.restoreFromPastRecord(record)
-                            showPastHistorySheet = false
+                            pendingRestoreRecord = record
                         } label: {
                             Label("このゲーム状態（出目・参加者）を復元する", systemImage: "arrow.uturn.backward.circle.fill")
                                 .font(.caption.weight(.bold))
@@ -692,6 +750,26 @@ struct HostScreenView: View {
                         showPastHistorySheet = false
                     }
                 }
+            }
+            .alert(
+                "この履歴を復元しますか？",
+                isPresented: Binding(
+                    get: { pendingRestoreRecord != nil },
+                    set: { if !$0 { pendingRestoreRecord = nil } }
+                )
+            ) {
+                Button("いいえ", role: .cancel) {
+                    pendingRestoreRecord = nil
+                }
+                Button("復元する") {
+                    if let record = pendingRestoreRecord {
+                        viewModel.restoreFromPastRecord(record)
+                        pendingRestoreRecord = nil
+                        showPastHistorySheet = false
+                    }
+                }
+            } message: {
+                Text("現在進行中のゲームがある場合は自動的に履歴へ保存したうえで、選択した履歴の出目と参加者状態を復元します。")
             }
         }
     }
@@ -1060,6 +1138,7 @@ private struct HostBigScreenView: View {
 // MARK: - 参加者招待 QR コード＆アプリ共有シート
 private struct HostInviteQRSheetView: View {
     @Environment(\.dismiss) private var dismiss
+    let roomCode: String
 
     private let appStoreURLString = "https://apps.apple.com/app/id6837661914"
     private let context = CIContext()
@@ -1076,45 +1155,77 @@ private struct HostInviteQRSheetView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
-                Text("参加者の iPhone でこの QR コードを読み取ると、App Store から「ビンゴマスター」をすぐダウンロードできます。")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-
-                if let image = qrImage {
-                    Image(uiImage: image)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 220, height: 220)
-                        .padding(16)
-                        .background(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .shadow(color: Color.black.opacity(0.12), radius: 10, y: 4)
-                }
-
-                if let shareURL = URL(string: appStoreURLString) {
-                    ShareLink(
-                        item: shareURL,
-                        subject: Text("ビンゴマスター"),
-                        message: Text("ビンゴ大会に参加しよう！こちらからアプリをダウンロードしてください。")
-                    ) {
-                        Label("LINE・AirDrop等でリンクを共有", systemImage: "square.and.arrow.up")
-                            .font(.headline.weight(.bold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(Color.blue)
-                            .foregroundStyle(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            ScrollView {
+                VStack(spacing: 18) {
+                    if !roomCode.isEmpty {
+                        VStack(spacing: 4) {
+                            Text("この会場のルームコード")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.secondary)
+                            Text(roomCode)
+                                .font(.system(size: 34, weight: .black, design: .rounded).monospacedDigit())
+                                .foregroundStyle(.indigo)
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 10)
+                        .background(Color.indigo.opacity(0.10))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
-                    .padding(.horizontal, 24)
-                }
 
-                Spacer()
+                    Text("参加者の iPhone でこの QR コードを読み取ると、App Store から「ビンゴマスター」をすぐダウンロードできます。")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+
+                    if let image = qrImage {
+                        Image(uiImage: image)
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 200, height: 200)
+                            .padding(14)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .shadow(color: Color.black.opacity(0.12), radius: 10, y: 4)
+                    }
+
+                    // 参加者向けの3ステップ案内
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("参加者の手順（かんたん3ステップ）")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.primary)
+                        Text("① QRコードからアプリをインストール\n②「参加者（プレイヤー）ではじめる」をタップ\n③ ニックネームを入力して待つ（複数司会者がいる場合はルームコードを選択）")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineSpacing(3)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .padding(.horizontal, 20)
+
+                    if let shareURL = URL(string: appStoreURLString) {
+                        ShareLink(
+                            item: shareURL,
+                            subject: Text("ビンゴマスター"),
+                            message: Text("ビンゴ大会に参加しよう！こちらからアプリをダウンロードしてください。")
+                        ) {
+                            Label("LINE・AirDrop等でリンクを共有", systemImage: "square.and.arrow.up")
+                                .font(.headline.weight(.bold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(Color.blue)
+                                .foregroundStyle(.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .padding(.horizontal, 24)
+                    }
+                }
+                .padding(.top, 20)
+                .padding(.bottom, 24)
             }
-            .padding(.top, 24)
             .navigationTitle("参加者を招待")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

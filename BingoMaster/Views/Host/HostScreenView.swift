@@ -15,6 +15,7 @@ struct HostScreenView: View {
     @State private var showPartyGoodsSheet: Bool = false
     @State private var showBigScreenMode: Bool = false
     @State private var showInviteQRSheet: Bool = false
+    @State private var showPrintCardSheet: Bool = false
     @State private var inspectingPlayer: PlayerToHostPayload?
     @State private var pendingRestoreRecord: PastGameRecord?
 
@@ -141,6 +142,10 @@ struct HostScreenView: View {
         // 参加者招待QRコードシート
         .sheet(isPresented: $showInviteQRSheet) {
             HostInviteQRSheetView(roomCode: syncManager.roomCode)
+        }
+        // 印刷用ビンゴカードPDF作成シート
+        .sheet(isPresented: $showPrintCardSheet) {
+            HostPrintCardSheetView()
         }
         // 大画面プロジェクター表示モード（AirPlay / HDMI投影向け）
         .fullScreenCover(isPresented: $showBigScreenMode) {
@@ -272,6 +277,25 @@ struct HostScreenView: View {
                 .padding(.vertical, 7)
                 .background(Color.blue.opacity(0.10))
                 .foregroundStyle(.blue)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                showPrintCardSheet = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "printer.fill")
+                    Text("印刷用ビンゴカードPDFを作る（紙カード配布）")
+                        .font(.caption.weight(.bold))
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption2)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Color.teal.opacity(0.10))
+                .foregroundStyle(.teal)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(.plain)
@@ -1227,6 +1251,116 @@ private struct HostInviteQRSheetView: View {
                 .padding(.bottom, 24)
             }
             .navigationTitle("参加者を招待")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("閉じる") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 印刷用ビンゴカード PDF 作成シート（アプリ未導入・Android参加者向け）
+private struct HostPrintCardSheetView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedCardCount: Int = 10
+    @State private var generatedPDFURL: URL?
+    @State private var isGenerating: Bool = false
+
+    private let countOptions = [4, 10, 20, 30, 50]
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 20) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("紙のビンゴカードをまとめて作成", systemImage: "doc.richtext.fill")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.teal)
+
+                    Text("アプリを持っていない方や Android 端末の参加者向けに、通し番号（No.001〜）付きの A4 印刷用ビンゴカード PDF（1ページ2枚・切り取り線付き）を作成できます。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineSpacing(3)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(uiColor: .secondarySystemGroupedBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("作成する枚数を選択")
+                        .font(.subheadline.weight(.bold))
+
+                    Picker("作成枚数", selection: $selectedCardCount) {
+                        ForEach(countOptions, id: \.self) { count in
+                            Text("\(count)枚").tag(count)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: selectedCardCount) { _ in
+                        generatedPDFURL = nil
+                    }
+
+                    Text("A4用紙 \((selectedCardCount + 1) / 2) ページ分（すべて異なる番号配置で自動生成）")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(14)
+                .background(Color(uiColor: .secondarySystemGroupedBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                if let pdfURL = generatedPDFURL {
+                    ShareLink(
+                        item: pdfURL,
+                        subject: Text("印刷用ビンゴカード（\(selectedCardCount)枚）"),
+                        message: Text("ビンゴマスターで作成した印刷用ビンゴカードPDFです。")
+                    ) {
+                        Label("PDFを印刷・共有する（\(selectedCardCount)枚）", systemImage: "square.and.arrow.up")
+                            .font(.headline.weight(.bold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(Color.teal)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                } else {
+                    Button {
+                        isGenerating = true
+                        let count = selectedCardCount
+                        Task.detached(priority: .userInitiated) {
+                            let url = BingoCardPDFGenerator.writeTemporaryPDF(cardCount: count)
+                            await MainActor.run {
+                                generatedPDFURL = url
+                                isGenerating = false
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isGenerating {
+                                ProgressView()
+                                    .tint(.white)
+                            } else {
+                                Image(systemName: "printer.fill")
+                            }
+                            Text(isGenerating ? String(localized: "PDFを作成中...") : String(localized: "印刷用PDFを作成する（\(selectedCardCount)枚）"))
+                                .font(.headline.weight(.bold))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Color.blue)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .disabled(isGenerating)
+                }
+
+                Spacer()
+            }
+            .padding(20)
+            .navigationTitle("印刷用カードPDF")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

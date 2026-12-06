@@ -32,8 +32,10 @@ final class BingoSpeaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
         ]
     }
 
-    /// システムの優先言語設定に応じた AVSpeechSynthesisVoice の言語コードを返す
-    nonisolated static func preferredVoiceLanguageCode(for preferredLanguages: [String] = Locale.preferredLanguages) -> String {
+    /// アプリの表示言語（Bundle.main.preferredLocalizations）に応じた AVSpeechSynthesisVoice の言語コードを返す
+    nonisolated static func preferredVoiceLanguageCode(
+        for preferredLanguages: [String] = Bundle.main.preferredLocalizations + Locale.preferredLanguages
+    ) -> String {
         guard let firstLanguage = preferredLanguages.first?.lowercased() else {
             return "ja-JP"
         }

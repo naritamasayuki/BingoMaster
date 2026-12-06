@@ -125,7 +125,7 @@ final class PlayerViewModel: ObservableObject {
 
     func updatePlayerName(_ newName: String) {
         guard !isGameInProgress else {
-            antiCheatAlertMessage = String(localized: "ゲーム開始後（1球目抽選後）は、他人へのなりすまし防止のためニックネームを変更できません。司会者がゲームをリセットした後に変更できます。")
+            antiCheatAlertMessage = String(localized: "ゲーム進行中はニックネームを変更できません（次のゲームから変更できます）。")
             return
         }
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)

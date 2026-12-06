@@ -9,7 +9,7 @@
 	<key>BugReportWebFormURL</key>
 	<string>https://naritamasayuki.github.io/BingoMaster/#feedback</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>ja_JP</string>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>ビンゴマスター</string>
 	<key>CFBundleExecutable</key>

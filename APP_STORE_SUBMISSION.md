@@ -9,7 +9,7 @@
 - **アプリ名（基本）**: ビンゴマスター / Bingo Master
 - **Bundle Identifier**: `com.naritamasayuki.bingomaster`
 - **Development Team ID**: `4KR684T6KV`
-- **バージョン / ビルド番号**: `1.3.0` / `Build 1`（`project.pbxproj` の `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` を `Info.plist` が参照）
+- **バージョン / ビルド番号**: `1.4.0` / `Build 1`（`project.pbxproj` の `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` を `Info.plist` が参照）
 - **対応 iOS バージョン**: iOS 16.0 以降（iPhone / iPad 対応）
 - **対応言語**: 日本語 (`ja`)、英語 (`en`)、中国語 簡体字 (`zh-Hans`)、中国語 繁体字 (`zh-Hant`)
 - **輸出コンプライアンス**: `ITSAppUsesNonExemptEncryption = false` 設定済み

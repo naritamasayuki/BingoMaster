@@ -88,7 +88,7 @@ struct PlayerScreenView: View {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
                     if viewModel.isGameInProgress {
-                        viewModel.antiCheatAlertMessage = String(localized: "ゲーム開始後（1球目抽選後）は、他の参加者へのなりすまし防止のためニックネームを変更できません。")
+                        viewModel.antiCheatAlertMessage = String(localized: "ゲーム進行中はニックネームを変更できません（次のゲームから変更できます）。")
                     } else {
                         draftName = viewModel.playerName
                         isEditingName = true
@@ -132,7 +132,7 @@ struct PlayerScreenView: View {
             Text("現在のカードを履歴に保存し、接続ロックを解除してモード選択へ戻ります。別の司会者のゲームへ参加したい場合や終了後にお使いください。")
         }
         .alert(
-            "🔒 不正防止ロック中",
+            "ゲーム進行中のご案内",
             isPresented: Binding(
                 get: { viewModel.antiCheatAlertMessage != nil },
                 set: { if !$0 { viewModel.antiCheatAlertMessage = nil } }
@@ -442,21 +442,39 @@ struct PlayerScreenView: View {
     }
 
     private func celebrationBanner(text: String, isBingo: Bool) -> some View {
-        HStack {
-            Spacer()
-            Text(text)
-                .font(.headline.weight(.black))
-                .foregroundStyle(.white)
-                .padding(.vertical, 12)
-            Spacer()
+        VStack(spacing: 8) {
+            HStack {
+                Spacer()
+                Text(text)
+                    .font(.headline.weight(.black))
+                    .foregroundStyle(.white)
+                    .padding(.vertical, 12)
+                Spacer()
+            }
+            .background(
+                isBingo
+                    ? LinearGradient(colors: [Color.pink, Color.purple, Color.orange], startPoint: .leading, endPoint: .trailing)
+                    : LinearGradient(colors: [Color.orange, Color.red], startPoint: .leading, endPoint: .trailing)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .shadow(color: (isBingo ? Color.pink : Color.orange).opacity(0.4), radius: 8, y: 4)
+
+            if isBingo, let shareURL = URL(string: "https://apps.apple.com/app/id6837661914") {
+                ShareLink(
+                    item: shareURL,
+                    subject: Text("ビンゴマスター"),
+                    message: Text("🎊 ビンゴ達成！（\(viewModel.evaluation.bingoLineCount)ライン） #ビンゴマスター")
+                ) {
+                    Label("ビンゴ達成をシェアする", systemImage: "square.and.arrow.up")
+                        .font(.caption.weight(.bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(Color.pink.opacity(0.14))
+                        .foregroundStyle(.pink)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+            }
         }
-        .background(
-            isBingo
-                ? LinearGradient(colors: [Color.pink, Color.purple, Color.orange], startPoint: .leading, endPoint: .trailing)
-                : LinearGradient(colors: [Color.orange, Color.red], startPoint: .leading, endPoint: .trailing)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .shadow(color: (isBingo ? Color.pink : Color.orange).opacity(0.4), radius: 8, y: 4)
     }
 
     private var bingoCardGridSection: some View {
@@ -530,9 +548,9 @@ struct PlayerScreenView: View {
             }
 
             HStack(spacing: 8) {
-                Image(systemName: "lock.shield.fill")
+                Image(systemName: "checkmark.shield.fill")
                     .foregroundStyle(.green)
-                Text("不正防止ロック中＆自動保存中：アプリを閉じてもカードや穴あけ状態は自動で保存・復元されます（司会者がリセットした時のみ新規配布）")
+                Text("端末内に自動保存中：アプリを閉じてもカードや穴あけ状態はそのまま復元されます（司会者がリセットすると新しいカードが配られます）")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
@@ -650,12 +668,16 @@ private struct BingoCellButtonView: View {
                             .foregroundStyle(.white)
                     } else {
                         Text("\(cell.number)")
-                            .font(.system(size: 24, weight: .black, design: .rounded))
+                            .font(.system(.title2, design: .rounded).weight(.black))
+                            .minimumScaleFactor(0.5)
+                            .lineLimit(1)
                             .foregroundStyle(numberTextColor)
 
                         if cell.shouldHighlight {
                             Text("タップ!")
-                                .font(.system(size: 10, weight: .heavy))
+                                .font(.caption2.weight(.heavy))
+                                .minimumScaleFactor(0.6)
+                                .lineLimit(1)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
                                 .background(goldColor)
@@ -681,6 +703,28 @@ private struct BingoCellButtonView: View {
         .buttonStyle(.plain)
         // まだ出ていない数字や既に開けたマスはタップ無効化（不正防止ロック）
         .disabled(!cell.shouldHighlight)
+        .accessibilityLabel(cellAccessibilityLabel)
+        .accessibilityValue(cellAccessibilityValue)
+    }
+
+    private var cellAccessibilityLabel: String {
+        if cell.isFree {
+            return String(localized: "中央 フリーマス")
+        }
+        return String(localized: "\(column.rawValue)列 \(cell.number)番")
+    }
+
+    private var cellAccessibilityValue: String {
+        if cell.isPunched {
+            if isBingoLine {
+                return String(localized: "開封済み・ビンゴライン")
+            }
+            return String(localized: "開封済み")
+        } else if cell.shouldHighlight {
+            return String(localized: "タップして開けられます")
+        } else {
+            return String(localized: "未抽選")
+        }
     }
 
     private var cellBackgroundColor: Color {

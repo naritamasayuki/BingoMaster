@@ -6883,6 +6883,558 @@
           }
         }
       }
+    },
+    "印刷用ビンゴカードPDFを作る（紙カード配布）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create Printable Bingo Cards (PDF)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成可打印宾果卡 PDF（纸质卡分发）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "製作列印用賓果卡 PDF（紙本卡分發）"
+          }
+        }
+      }
+    },
+    "紙のビンゴカードをまとめて作成": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch Create Printable Bingo Cards"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "批量生成纸质宾果卡"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "批次製作紙本賓果卡"
+          }
+        }
+      }
+    },
+    "アプリを持っていない方や Android 端末の参加者向けに、通し番号（No.001〜）付きの A4 印刷用ビンゴカード PDF（1ページ2枚・切り取り線付き）を作成できます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generate A4 printable bingo card PDFs (2 cards per page with cut lines and serial numbers No.001+) for guests without the app or on Android."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为未安装应用或使用 Android 设备的参与者生成带编号（No.001起）的 A4 打印用宾果卡 PDF（每页2张，带裁剪线）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "為未安裝應用程式或使用 Android 裝置的參與者製作附編號（No.001起）的 A4 列印用賓果卡 PDF（每頁2張，附裁切線）。"
+          }
+        }
+      }
+    },
+    "作成する枚数を選択": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select Number of Cards"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择生成张数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇製作張數"
+          }
+        }
+      }
+    },
+    "作成枚数": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card Count"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成张数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "製作張數"
+          }
+        }
+      }
+    },
+    "%lld枚": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cards"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld张"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld張"
+          }
+        }
+      }
+    },
+    "A4用紙 %lld ページ分（すべて異なる番号配置で自動生成）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld A4 page(s) (every card has a unique number layout)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %lld 页 A4 纸（每张均为不重复的随机号码）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %lld 頁 A4 紙（每張皆為不重複的隨機號碼）"
+          }
+        }
+      }
+    },
+    "印刷用ビンゴカード（%lld枚）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Printable Bingo Cards (%lld)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打印用宾果卡（%lld张）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列印用賓果卡（%lld張）"
+          }
+        }
+      }
+    },
+    "ビンゴマスターで作成した印刷用ビンゴカードPDFです。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Printable bingo cards PDF generated with Bingo Master."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用宾果大师生成的打印用宾果卡 PDF。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用賓果大師製作的列印用賓果卡 PDF。"
+          }
+        }
+      }
+    },
+    "PDFを印刷・共有する（%lld枚）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Print / Share PDF (%lld cards)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打印 / 分享 PDF（%lld张）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列印 / 分享 PDF（%lld張）"
+          }
+        }
+      }
+    },
+    "PDFを作成中...": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generating PDF..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在生成 PDF..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在製作 PDF..."
+          }
+        }
+      }
+    },
+    "印刷用PDFを作成する（%lld枚）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generate Printable PDF (%lld cards)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成打印用 PDF（%lld张）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "製作列印用 PDF（%lld張）"
+          }
+        }
+      }
+    },
+    "印刷用カードPDF": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Printable Cards PDF"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打印用卡片 PDF"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列印用卡片 PDF"
+          }
+        }
+      }
+    },
+    "ゲーム進行中のご案内": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game in Progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "游戏进行中提示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遊戲進行中提示"
+          }
+        }
+      }
+    },
+    "ゲーム進行中はニックネームを変更できません（次のゲームから変更できます）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You cannot change your nickname while a game is in progress. You can change it in the next game."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "游戏进行中无法更改昵称（可在下一局开始前更改）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遊戲進行中無法變更暱稱（可在下一局開始前變更）。"
+          }
+        }
+      }
+    },
+    "🎊 ビンゴ達成！（%lldライン） #ビンゴマスター": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "🎊 BINGO! (%lld line(s)) #BingoMaster"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "🎊 宾果达成！（%lld连线） #宾果大师"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "🎊 賓果達成！（%lld連線） #賓果大師"
+          }
+        }
+      }
+    },
+    "ビンゴ達成をシェアする": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share Your BINGO!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享宾果喜悦"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享賓果喜悅"
+          }
+        }
+      }
+    },
+    "端末内に自動保存中：アプリを閉じてもカードや穴あけ状態はそのまま復元されます（司会者がリセットすると新しいカードが配られます）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-saved on this device: your card and punched numbers are restored even if you close the app (a new card is dealt when the host resets)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动保存在本机：即使关闭应用，卡片和已开号码也会自动恢复（主持人重置后将发放新卡）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動儲存在本機：即使關閉應用程式，卡片與已開號碼也會自動還原（主持人重置後將發放新卡）。"
+          }
+        }
+      }
+    },
+    "中央 フリーマス": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Center FREE space"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中央 FREE 格"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中央 FREE 格"
+          }
+        }
+      }
+    },
+    "%@列 %lld番": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Column %@, number %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@列 %lld号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@列 %lld號"
+          }
+        }
+      }
+    },
+    "開封済み・ビンゴライン": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punched, part of a Bingo line"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已打开・宾果连线"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已開啟・賓果連線"
+          }
+        }
+      }
+    },
+    "開封済み": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punched"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已打开"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已開啟"
+          }
+        }
+      }
+    },
+    "タップして開けられます": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drawn, tap to punch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开奖，点击打开"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已開獎，點擊開啟"
+          }
+        }
+      }
+    },
+    "未抽選": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not drawn yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未开奖"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未開獎"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -713,4 +713,18 @@ final class BingoMasterTests: XCTestCase {
         manager.stop()
         XCTAssertTrue(manager.roomCode.isEmpty, "stop() でルームコードがクリアされること")
     }
+
+    func testBingoCardPDFGeneratorProducesValidPDFData() {
+        let pdfData = BingoCardPDFGenerator.generatePDFData(cardCount: 4)
+        XCTAssertGreaterThan(pdfData.count, 500, "印刷用PDFデータが生成されること")
+        let header = String(data: pdfData.prefix(5), encoding: .ascii)
+        XCTAssertEqual(header, "%PDF-", "有効なPDFヘッダーを持つこと")
+
+        let tempURL = BingoCardPDFGenerator.writeTemporaryPDF(cardCount: 2)
+        XCTAssertNotNil(tempURL)
+        if let url = tempURL {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 struct BingoEvaluationResult: Equatable {
     let status: PlayerToHostPayload.PlayerStatus
@@ -188,5 +189,210 @@ enum BingoLogic {
             bingoCellIDs: bingoIDs,
             reachCellIDs: reachIDs
         )
+    }
+}
+
+/// アプリ未導入の参加者や Android ユーザー向けに、通し番号付きの印刷用ビンゴカード PDF（A4・1ページ2枚）を生成するユーティリティ
+enum BingoCardPDFGenerator {
+    private static let a4PageRect = CGRect(x: 0, y: 0, width: 595, height: 842)
+
+    /// 指定枚数（1〜100枚）のユニークなビンゴカードを含む A4 PDF データを生成する
+    static func generatePDFData(cardCount: Int) -> Data {
+        let safeCount = max(1, min(100, cardCount))
+        var cards: [[BingoCardCell]] = []
+        var seenSignatures = Set<[Int]>()
+        cards.reserveCapacity(safeCount)
+
+        var guardCounter = 0
+        while cards.count < safeCount && guardCounter < safeCount * 10 {
+            guardCounter += 1
+            let candidate = BingoLogic.generateCard()
+            let signature = candidate.map { $0.number }
+            if seenSignatures.insert(signature).inserted {
+                cards.append(candidate)
+            }
+        }
+
+        let format = UIGraphicsPDFRendererFormat()
+        let renderer = UIGraphicsPDFRenderer(bounds: a4PageRect, format: format)
+
+        return renderer.pdfData { context in
+            let marginX: CGFloat = 44
+            let marginY: CGFloat = 32
+            let gapY: CGFloat = 24
+            let cardWidth = a4PageRect.width - (marginX * 2)
+            let cardHeight = (a4PageRect.height - (marginY * 2) - gapY) / 2
+
+            for pageStart in stride(from: 0, to: cards.count, by: 2) {
+                context.beginPage()
+                let cgContext = context.cgContext
+
+                let topRect = CGRect(x: marginX, y: marginY, width: cardWidth, height: cardHeight)
+                drawCard(
+                    cards[pageStart],
+                    serialNumber: pageStart + 1,
+                    in: topRect,
+                    context: cgContext
+                )
+
+                if pageStart + 1 < cards.count {
+                    // 切り取り用の点線ガイド
+                    let cutY = marginY + cardHeight + (gapY / 2)
+                    cgContext.saveGState()
+                    cgContext.setStrokeColor(UIColor.systemGray3.cgColor)
+                    cgContext.setLineWidth(1)
+                    cgContext.setLineDash(phase: 0, lengths: [6, 4])
+                    cgContext.move(to: CGPoint(x: 20, y: cutY))
+                    cgContext.addLine(to: CGPoint(x: a4PageRect.width - 20, y: cutY))
+                    cgContext.strokePath()
+                    cgContext.restoreGState()
+
+                    let bottomRect = CGRect(
+                        x: marginX,
+                        y: marginY + cardHeight + gapY,
+                        width: cardWidth,
+                        height: cardHeight
+                    )
+                    drawCard(
+                        cards[pageStart + 1],
+                        serialNumber: pageStart + 2,
+                        in: bottomRect,
+                        context: cgContext
+                    )
+                }
+            }
+        }
+    }
+
+    /// 共有・AirPrint 用に一時ファイルへ PDF を書き出す
+    static func writeTemporaryPDF(cardCount: Int) -> URL? {
+        let safeCount = max(1, min(100, cardCount))
+        let data = generatePDFData(cardCount: safeCount)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BingoMaster_Cards_\(safeCount).pdf")
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            BingoLogger.logError(
+                BingoLogger.storage,
+                context: "印刷用ビンゴカードPDFの一時書き出しに失敗しました",
+                error: error
+            )
+            return nil
+        }
+    }
+
+    private static func drawCard(
+        _ cells: [BingoCardCell],
+        serialNumber: Int,
+        in rect: CGRect,
+        context: CGContext
+    ) {
+        // 外枠
+        let borderPath = UIBezierPath(roundedRect: rect, cornerRadius: 12)
+        UIColor.white.setFill()
+        borderPath.fill()
+        UIColor.systemGray2.setStroke()
+        borderPath.lineWidth = 1.5
+        borderPath.stroke()
+
+        // タイトル＆通し番号
+        let titleRect = CGRect(x: rect.minX + 16, y: rect.minY + 10, width: rect.width - 32, height: 22)
+        let titleText = "BINGO MASTER"
+        let titleAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 15, weight: .black),
+            .foregroundColor: UIColor.label
+        ]
+        titleText.draw(in: titleRect, withAttributes: titleAttrs)
+
+        let serialText = String(format: "No. %03d", serialNumber)
+        let serialParagraph = NSMutableParagraphStyle()
+        serialParagraph.alignment = .right
+        let serialAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .bold),
+            .foregroundColor: UIColor.secondaryLabel,
+            .paragraphStyle: serialParagraph
+        ]
+        serialText.draw(in: titleRect, withAttributes: serialAttrs)
+
+        // 5×5 グリッド領域（正方形に近い中央配置）
+        let gridTop = rect.minY + 38
+        let availableHeight = rect.height - 54
+        let gridSide = min(rect.width - 32, availableHeight)
+        let gridOriginX = rect.midX - (gridSide / 2)
+        let headerHeight: CGFloat = gridSide * 0.14
+        let cellSize = (gridSide - headerHeight) / 5.0
+
+        let columnHeaders = ["B", "I", "N", "G", "O"]
+        let columnColors: [UIColor] = [
+            UIColor.systemBlue,
+            UIColor.systemIndigo,
+            UIColor.systemPurple,
+            UIColor.systemGreen,
+            UIColor.systemOrange
+        ]
+
+        let centerParagraph = NSMutableParagraphStyle()
+        centerParagraph.alignment = .center
+
+        for col in 0..<5 {
+            let headerRect = CGRect(
+                x: gridOriginX + CGFloat(col) * cellSize,
+                y: gridTop,
+                width: cellSize,
+                height: headerHeight
+            )
+            columnColors[col].setFill()
+            UIBezierPath(rect: headerRect).fill()
+
+            let headerAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 18, weight: .black),
+                .foregroundColor: UIColor.white,
+                .paragraphStyle: centerParagraph
+            ]
+            let textY = headerRect.midY - 11
+            columnHeaders[col].draw(
+                in: CGRect(x: headerRect.minX, y: textY, width: headerRect.width, height: 24),
+                withAttributes: headerAttrs
+            )
+        }
+
+        // 25マスの描画
+        for row in 0..<5 {
+            for col in 0..<5 {
+                let index = row * 5 + col
+                guard cells.indices.contains(index) else { continue }
+                let cell = cells[index]
+                let cellRect = CGRect(
+                    x: gridOriginX + CGFloat(col) * cellSize,
+                    y: gridTop + headerHeight + CGFloat(row) * cellSize,
+                    width: cellSize,
+                    height: cellSize
+                )
+
+                if cell.isFree {
+                    UIColor.systemYellow.withAlphaComponent(0.28).setFill()
+                    UIBezierPath(rect: cellRect).fill()
+                }
+
+                context.setStrokeColor(UIColor.systemGray3.cgColor)
+                context.setLineWidth(1.0)
+                context.stroke(cellRect)
+
+                let text = cell.isFree ? "FREE" : "\(cell.number)"
+                let fontSize: CGFloat = cell.isFree ? 14 : 22
+                let attrs: [NSAttributedString.Key: Any] = [
+                    .font: UIFont.systemFont(ofSize: fontSize, weight: .bold),
+                    .foregroundColor: cell.isFree ? UIColor.systemOrange : UIColor.black,
+                    .paragraphStyle: centerParagraph
+                ]
+                let verticalOffset: CGFloat = cell.isFree ? 9 : 13
+                text.draw(
+                    in: CGRect(x: cellRect.minX, y: cellRect.midY - verticalOffset, width: cellRect.width, height: 28),
+                    withAttributes: attrs
+                )
+            }
+        }
     }
 }

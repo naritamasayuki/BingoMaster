@@ -15,6 +15,7 @@ struct PlayerScreenView: View {
     @State private var showPastHistorySheet: Bool = false
     @State private var showBugReportSheet: Bool = false
     @State private var showLeaveGameAlert: Bool = false
+    @FocusState private var isRoomCodeFocused: Bool
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -26,8 +27,8 @@ struct PlayerScreenView: View {
                     // 1. 接続ステータス＆司会者の最新出目バー
                     connectionAndLatestNumberHeader
 
-                    // 1b. 複数司会者が見つかった場合の選択カード（混線防止）
-                    if syncManager.connectedPeerNames.isEmpty && syncManager.discoveredHosts.count >= 2 {
+                    // 1b. 複数司会者または満員の司会者が見つかった場合の選択・案内カード
+                    if syncManager.connectedPeerNames.isEmpty && (syncManager.discoveredHosts.count >= 2 || syncManager.discoveredHosts.contains { $0.isFull }) {
                         discoveredHostsSelectionCard
                     }
 
@@ -59,6 +60,7 @@ struct PlayerScreenView: View {
                 .padding(.top, 10)
                 .padding(.bottom, 28)
             }
+            .scrollDismissesKeyboard(.interactively)
 
             // ビンゴ達成時の紙吹雪エフェクト
             if viewModel.showConfetti {
@@ -116,10 +118,7 @@ struct PlayerScreenView: View {
             viewModel.shouldRequestReview = false
             if BingoStorage.shouldRequestReviewForCurrentVersion() {
                 BingoStorage.markReviewRequestedForCurrentVersion()
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 2_000_000_000)
-                    requestReview()
-                }
+                requestReview()
             }
         }
         .alert("ゲームから退出しますか？", isPresented: $showLeaveGameAlert) {
@@ -156,9 +155,11 @@ struct PlayerScreenView: View {
             Text("リーチやビンゴになった際、司会者の画面に表示・アナウンスされる名前です。")
         }
         .alert("ゲームがリセットされました", isPresented: $viewModel.showHostResetNoticeAlert) {
-            Button("OK", role: .cancel) {}
+            Button("OK", role: .cancel) {
+                viewModel.requestReviewIfBingoAchievedInLastGame()
+            }
         } message: {
-            Text("司会者がゲームをリセットしたため、これまでのカード履歴を自動保存し、新しいビンゴカードが配られました。")
+            Text("司会者がゲームをリセットしたため、これまでのカード履歴を自動保存し、新しいビンゴカードが配られました。次回はあなたが司会者として進行してみるのもおすすめです！")
         }
         .sheet(isPresented: $showPastHistorySheet) {
             playerPastHistorySheetView
@@ -277,30 +278,50 @@ struct PlayerScreenView: View {
     }
 
     private var discoveredHostsSelectionCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("複数の司会者が見つかりました", systemImage: "person.2.wave.2.fill")
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(.indigo)
+        let allFull = !syncManager.discoveredHosts.isEmpty && syncManager.discoveredHosts.allSatisfy { $0.isFull }
+        return VStack(alignment: .leading, spacing: 10) {
+            Label(
+                allFull ? String(localized: "司会者が満員（最大7人）です") : String(localized: "複数の司会者が見つかりました"),
+                systemImage: allFull ? "person.2.slash.fill" : "person.2.wave.2.fill"
+            )
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(allFull ? .orange : .indigo)
 
-            Text("参加したい会場の司会者を選ぶか、司会者画面の4桁ルームコードを入力してください。")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            Text(
+                allFull
+                    ? String(localized: "アプリ同士の同時接続は最大7人までです。満員の場合は司会者の印刷用カードPDFをご利用ください。")
+                    : String(localized: "参加したい会場の司会者を選ぶか、司会者画面の4桁ルームコードを入力してください。")
+            )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
 
-            HStack(spacing: 8) {
-                TextField("4桁ルームコード", text: $roomCodeInput)
-                    .keyboardType(.numberPad)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.subheadline.monospacedDigit())
-                Button("接続") {
-                    let matched = syncManager.connectByRoomCode(roomCodeInput)
-                    roomCodeNotFoundMessage = !matched
-                    if matched {
-                        roomCodeInput = ""
+            if !allFull {
+                HStack(spacing: 8) {
+                    TextField("4桁ルームコード", text: $roomCodeInput)
+                        .keyboardType(.numberPad)
+                        .focused($isRoomCodeFocused)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.subheadline.monospacedDigit())
+                        .toolbar {
+                            ToolbarItemGroup(placement: .keyboard) {
+                                Spacer()
+                                Button("完了") {
+                                    isRoomCodeFocused = false
+                                }
+                            }
+                        }
+                    Button("接続") {
+                        isRoomCodeFocused = false
+                        let matched = syncManager.connectByRoomCode(roomCodeInput)
+                        roomCodeNotFoundMessage = !matched
+                        if matched {
+                            roomCodeInput = ""
+                        }
                     }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.indigo)
+                    .disabled(roomCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.indigo)
-                .disabled(roomCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
 
             if roomCodeNotFoundMessage {
@@ -321,12 +342,23 @@ struct PlayerScreenView: View {
                         }
                     }
                     Spacer()
-                    Button("この司会者に参加") {
-                        roomCodeNotFoundMessage = false
-                        syncManager.connectToHost(host)
+                    if host.isFull {
+                        Text("満員（最大7人）")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(Color.orange.opacity(0.16))
+                            .foregroundStyle(.orange)
+                            .clipShape(Capsule())
+                    } else {
+                        Button("この司会者に参加") {
+                            isRoomCodeFocused = false
+                            roomCodeNotFoundMessage = false
+                            syncManager.connectToHost(host)
+                        }
+                        .font(.caption.weight(.bold))
+                        .buttonStyle(.borderedProminent)
                     }
-                    .font(.caption.weight(.bold))
-                    .buttonStyle(.borderedProminent)
                 }
                 .padding(8)
                 .background(Color(uiColor: .tertiarySystemGroupedBackground))
@@ -459,9 +491,9 @@ struct PlayerScreenView: View {
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .shadow(color: (isBingo ? Color.pink : Color.orange).opacity(0.4), radius: 8, y: 4)
 
-            if isBingo, let shareURL = URL(string: "https://apps.apple.com/app/id6837661914") {
+            if isBingo {
                 ShareLink(
-                    item: shareURL,
+                    item: AppConfig.appStoreURL,
                     subject: Text("ビンゴマスター"),
                     message: Text("🎊 ビンゴ達成！（\(viewModel.evaluation.bingoLineCount)ライン） #ビンゴマスター")
                 ) {

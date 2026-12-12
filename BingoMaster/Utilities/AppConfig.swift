@@ -4,6 +4,11 @@ import Foundation
 /// 開発方針「5. セキュリティとパフォーマンス（シークレット管理）」に基づき、
 /// APIキーや広告IDをソースコード内にハードコーディングせず、環境変数または Info.plist から安全に取得する。
 enum AppConfig {
+    /// App Store 上のアプリ識別子（App Store Connect の Apple ID と一致）
+    static let appStoreID = "6837661914"
+    /// App Store 配信ページの公式 URL（招待 QR・PDF フッター・シェア導線で共用）
+    static let appStoreURL = URL(string: "https://apps.apple.com/app/id6837661914")!
+
     /// Google AdMob アプリID（未設定またはプレースホルダー時は nil）
     static var adMobAppID: String? {
         resolvedSecret(

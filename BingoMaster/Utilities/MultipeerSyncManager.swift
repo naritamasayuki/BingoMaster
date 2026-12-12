@@ -1,5 +1,6 @@
+import CryptoKit
 import Foundation
-import MultipeerConnectivity
+@preconcurrency import MultipeerConnectivity
 import UIKit
 
 /// 近距離P2P通信（MultipeerConnectivity）の抽象プロトコル。
@@ -9,6 +10,7 @@ import UIKit
 protocol BingoSyncManaging: AnyObject {
     var connectedPeerNames: [String] { get }
     var isActive: Bool { get }
+    var preferredHostID: String? { get set }
 
     var onPeerConnectedToHost: ((MCPeerID) -> Void)? { get set }
     var onPeerConnectedToPlayer: ((MCPeerID) -> Void)? { get set }
@@ -18,6 +20,7 @@ protocol BingoSyncManaging: AnyObject {
     func startHosting()
     func startBrowsing()
     func stop()
+    func disconnectCurrentHost()
     func sendHostPayload(_ payload: HostToPlayerPayload, to targetPeers: [MCPeerID]?)
     func sendPlayerPayload(_ payload: PlayerToHostPayload)
 }
@@ -33,6 +36,10 @@ struct DiscoveredHost: Identifiable, Equatable {
     let peerID: MCPeerID
     let displayName: String
     let roomCode: String
+    /// 司会者端末IDのハッシュ（旧バージョンの司会者は空文字）
+    var hostTag: String = ""
+    /// 同時接続上限（7人）に達しているか
+    var isFull: Bool = false
 
     var id: String { "\(peerID.displayName)-\(roomCode)" }
 }
@@ -42,7 +49,12 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
     static let serviceType = "bingomaster-p2p"
 
     /// 不正に肥大化したペイロードによるメモリ圧迫を防ぐための受信サイズ上限（64KB）
-    private static let maxPayloadByteCount = 65_536
+    nonisolated private static let maxPayloadByteCount = 65_536
+
+    /// discoveryInfo は暗号化されない Bonjour TXT なので、hostID そのものではなく短いハッシュを載せる
+    nonisolated static func hostTag(for hostID: String) -> String {
+        SHA256.hash(data: Data(hostID.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
 
     enum Role {
         case none
@@ -68,6 +80,11 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
 
     /// 司会者が受け入れられる参加者の最大数（自分の1台を除く = 7人）
     static let maxPlayerPeers = kMCSessionMaximumNumberOfPeers - 1
+
+    /// 参加者がゲーム中にロックしている司会者ID（自動再接続時に別の司会者へつながらないよう照合する）
+    var preferredHostID: String?
+    /// 現在広告している満員状態（変化した時だけ advertiser を張り直す）
+    private var advertisedIsFull: Bool = false
 
     var onPeerConnectedToHost: ((MCPeerID) -> Void)?
     var onPeerConnectedToPlayer: ((MCPeerID) -> Void)?
@@ -101,24 +118,48 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
         currentRole = .host
         discoveryErrorMessage = nil
 
-        let generatedCode = String(format: "%04d", Int.random(in: 1000...9999))
-        roomCode = generatedCode
+        let savedCode = BingoStorage.loadOrCreateHostRoomCode()
+        roomCode = savedCode
+        advertisedIsFull = false
 
         // 会場内の盗聴・改ざんを防ぐため暗号化を必須にする（参加者側と必ず揃えること）
         let newSession = MCSession(peer: myPeerID, securityIdentity: nil, encryptionPreference: .required)
         newSession.delegate = self
         self.session = newSession
 
+        startAdvertiser(isFull: false)
+        self.isActive = true
+        BingoLogger.logInfo(BingoLogger.sync, message: "司会者（Host）としてP2Pアドバタイズを開始しました (roomCode: \(savedCode))")
+    }
+
+    private func makeDiscoveryInfo(isFull: Bool) -> [String: String] {
+        [
+            "roomCode": roomCode,
+            "hostTag": Self.hostTag(for: BingoStorage.loadOrCreateHostID()),
+            "full": isFull ? "1" : "0"
+        ]
+    }
+
+    private func startAdvertiser(isFull: Bool) {
+        advertiser?.stopAdvertisingPeer()
+        advertiser?.delegate = nil
+        advertisedIsFull = isFull
         let newAdvertiser = MCNearbyServiceAdvertiser(
             peer: myPeerID,
-            discoveryInfo: ["roomCode": generatedCode],
+            discoveryInfo: makeDiscoveryInfo(isFull: isFull),
             serviceType: Self.serviceType
         )
         newAdvertiser.delegate = self
         newAdvertiser.startAdvertisingPeer()
         self.advertiser = newAdvertiser
-        self.isActive = true
-        BingoLogger.logInfo(BingoLogger.sync, message: "司会者（Host）としてP2Pアドバタイズを開始しました (roomCode: \(generatedCode))")
+    }
+
+    /// 司会者の満員状態（7人到達／空き発生）が変化した時だけ discoveryInfo を更新して再広告する
+    private func refreshAdvertisedCapacityIfNeeded() {
+        guard currentRole == .host, let session = session else { return }
+        let nowFull = (session.connectedPeers.count + pendingInvitePeers.count) >= Self.maxPlayerPeers
+        guard nowFull != advertisedIsFull else { return }
+        startAdvertiser(isFull: nowFull)
     }
 
     func startBrowsing() {
@@ -161,12 +202,23 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
         BingoLogger.logInfo(BingoLogger.sync, message: "司会者へ接続招待を送信しました: \(host.displayName) (roomCode: \(host.roomCode))")
     }
 
+    /// 意図しない別司会者へ接続された場合に現在のセッションを切断する
+    func disconnectCurrentHost() {
+        guard currentRole == .player else { return }
+        autoConnectTask?.cancel()
+        autoConnectTask = nil
+        pendingHostPeer = nil
+        connectedHostRoomCode = nil
+        session?.disconnect()
+        updateConnectedPeers()
+    }
+
     /// 4桁ルームコードに一致する周囲の司会者へ接続する（見つからない場合は false）
     @discardableResult
     func connectByRoomCode(_ code: String) -> Bool {
         let normalized = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalized.isEmpty,
-              let matched = discoveredHosts.first(where: { $0.roomCode == normalized }) else {
+              let matched = discoveredHosts.first(where: { $0.roomCode == normalized && !$0.isFull }) else {
             return false
         }
         connectToHost(matched)
@@ -185,6 +237,7 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
             if connectedPeerNames.isEmpty {
                 isSearchTimedOut = false
                 pendingHostPeer = nil
+                discoveredHosts = []
                 browser?.stopBrowsingForPeers()
                 browser?.startBrowsingForPeers()
                 startSearchTimeoutTimer()
@@ -211,6 +264,7 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
         currentRole = .none
         isActive = false
         rejectedInvitationCount = 0
+        advertisedIsFull = false
         roomCode = ""
         discoveredHosts = []
         connectedHostRoomCode = nil
@@ -239,6 +293,24 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
         }
     }
 
+    /// 自動接続してよい唯一の司会者候補を返す（検証済みロジック：ゲーム中はロック中司会者優先＋旧版互換、ゲーム外は満員含め1台のみ）
+    private func autoConnectCandidate() -> DiscoveredHost? {
+        if let preferred = preferredHostID, !preferred.isEmpty {
+            let tag = Self.hostTag(for: preferred)
+            if let match = discoveredHosts.first(where: { $0.hostTag == tag && !$0.isFull }) {
+                return match
+            }
+            // 旧バージョン（hostTag を広告しない）の司会者が1台だけなら従来どおり自動接続する
+            if discoveredHosts.count == 1, discoveredHosts[0].hostTag.isEmpty, !discoveredHosts[0].isFull {
+                return discoveredHosts[0]
+            }
+            return nil
+        }
+        // ゲーム外は「見つかった司会者が1台だけ、かつ満員でない」時だけ自動接続する
+        guard discoveredHosts.count == 1, !discoveredHosts[0].isFull else { return nil }
+        return discoveredHosts[0]
+    }
+
     /// 周囲に司会者が1台だけ見つかった場合は1.5秒待って2台目が現れなければ自動接続し、2台以上なら手動選択させる
     private func scheduleAutoConnectIfSingleHost() {
         autoConnectTask?.cancel()
@@ -246,10 +318,9 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
               let session = session,
               session.connectedPeers.isEmpty,
               pendingHostPeer == nil,
-              discoveredHosts.count == 1 else {
+              let targetHost = autoConnectCandidate() else {
             return
         }
-        let targetHost = discoveredHosts[0]
         autoConnectTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             guard let self, !Task.isCancelled else { return }
@@ -258,11 +329,11 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
                   let currentSession = self.session,
                   currentSession.connectedPeers.isEmpty,
                   self.pendingHostPeer == nil,
-                  self.discoveredHosts.count == 1,
-                  self.discoveredHosts.first?.peerID == targetHost.peerID else {
+                  let candidate = self.autoConnectCandidate(),
+                  candidate.peerID == targetHost.peerID else {
                 return
             }
-            self.connectToHost(targetHost)
+            self.connectToHost(candidate)
         }
     }
 
@@ -276,6 +347,7 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
             guard let self, !Task.isCancelled else { return }
             self.reconnectTask = nil
             guard self.currentRole == .player, self.session?.connectedPeers.isEmpty ?? false else { return }
+            self.discoveredHosts = []
             self.browser?.stopBrowsingForPeers()
             self.browser?.startBrowsingForPeers()
             BingoLogger.logInfo(BingoLogger.sync, message: "司会者との接続が途切れたため再探索を開始しました")
@@ -353,11 +425,14 @@ extension MultipeerSyncManager: MCSessionDelegate {
                     self.pendingHostPeer = nil
                 }
                 BingoLogger.logWarning(BingoLogger.sync, context: "Peerとの接続が切断されました: \(peerID.displayName)")
-                // 司会者側で空きができたら「満員」表示を解除する
+                // 司会者側で空きができたら「満員」表示を解除し、広告の満員フラグも更新する
                 if self.currentRole == .host,
                    let currentSession = self.session,
                    currentSession.connectedPeers.count < Self.maxPlayerPeers {
                     self.rejectedInvitationCount = 0
+                }
+                if self.currentRole == .host {
+                    self.refreshAdvertisedCapacityIfNeeded()
                 }
                 // 古いセッションからの遅延通知は無視し、現在のセッションで司会者を失った参加者だけバックオフ付きで再探索する
                 if self.currentRole == .player,
@@ -440,6 +515,7 @@ extension MultipeerSyncManager: MCNearbyServiceAdvertiserDelegate {
         withContext context: Data?,
         invitationHandler: @escaping (Bool, MCSession?) -> Void
     ) {
+        nonisolated(unsafe) let invitationHandler = invitationHandler
         Task { @MainActor in
             // 停止直後などでセッションがない場合は、nil セッションで承認しないよう必ず拒否する
             guard self.currentRole == .host, let session = self.session else {
@@ -466,10 +542,13 @@ extension MultipeerSyncManager: MCNearbyServiceAdvertiserDelegate {
                     context: "同時接続上限(\(Self.maxPlayerPeers)人)に達したため招待を拒否しました: \(peerID.displayName)"
                 )
                 invitationHandler(false, nil)
+                self.refreshAdvertisedCapacityIfNeeded()
                 return
             }
             self.pendingInvitePeers.insert(peerID)
             invitationHandler(true, session)
+            // 承認を返してから広告を出し直す（承認前に advertiser を止めない）
+            self.refreshAdvertisedCapacityIfNeeded()
         }
     }
 
@@ -495,15 +574,21 @@ extension MultipeerSyncManager: MCNearbyServiceBrowserDelegate {
         Task { @MainActor in
             guard self.currentRole == .player, self.session != nil else { return }
             let hostCode = info?["roomCode"] ?? ""
-            let discovered = DiscoveredHost(peerID: peerID, displayName: peerID.displayName, roomCode: hostCode)
+            let discovered = DiscoveredHost(
+                peerID: peerID,
+                displayName: peerID.displayName,
+                roomCode: hostCode,
+                hostTag: info?["hostTag"] ?? "",
+                isFull: info?["full"] == "1"
+            )
             if let existingIndex = self.discoveredHosts.firstIndex(where: { $0.peerID == peerID }) {
                 self.discoveredHosts[existingIndex] = discovered
             } else {
                 self.discoveredHosts.append(discovered)
             }
 
-            // すでに1台の司会者と接続中・接続試行中の場合は他の司会者へ自動招待しない（混線防止）
-            if self.discoveredHosts.count >= 2 {
+            // 自動接続してよい唯一の候補がいる時だけ接続を予約する（満員や2台以上の混線を防止）
+            if self.autoConnectCandidate() == nil {
                 self.autoConnectTask?.cancel()
                 self.autoConnectTask = nil
             } else {

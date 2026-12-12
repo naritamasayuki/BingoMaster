@@ -18,6 +18,7 @@ struct HostScreenView: View {
     @State private var showPrintCardSheet: Bool = false
     @State private var inspectingPlayer: PlayerToHostPayload?
     @State private var pendingRestoreRecord: PastGameRecord?
+    @State private var showExitConfirmationAlert: Bool = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -56,7 +57,7 @@ struct HostScreenView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            AdBannerView()
+            AdBannerView(hideWhenMirroring: true)
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: viewModel.toastMessage)
         .navigationTitle("司会者モード")
@@ -64,7 +65,11 @@ struct HostScreenView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
                 Button("モード選択へ") {
-                    onExitRole()
+                    if !viewModel.drawnNumbers.isEmpty || !syncManager.connectedPeerNames.isEmpty {
+                        showExitConfirmationAlert = true
+                    } else {
+                        onExitRole()
+                    }
                 }
                 .font(.subheadline)
             }
@@ -110,12 +115,31 @@ struct HostScreenView: View {
         } message: {
             Text("接続中の参加者全員のカードもリセットされます。（※今回の出目履歴は「過去のゲーム履歴」へ自動保存されます）")
         }
-        // リセット完了通知アラート（ゲーム区切りの自然なタイミングでフィードバック導線も案内）
+        // 司会者モード離脱前の誤操作防止確認アラート
+        .alert("モード選択に戻りますか？", isPresented: $showExitConfirmationAlert) {
+            Button("いいえ", role: .cancel) {}
+            Button("モード選択へ戻る", role: .destructive) {
+                onExitRole()
+            }
+        } message: {
+            Text("現在の参加者とのP2P接続が一時的に切断されます。出目履歴とルームコードは保存されているため、司会者モードに戻れば続きから再開できます。")
+        }
+        // リセット完了通知アラート（ゲーム区切りの自然なタイミングでフィードバック導線＆レビュー依頼）
         .alert("リセット完了", isPresented: $viewModel.showResetCompletedAlert) {
             Button("ご要望・不具合を送る") {
+                viewModel.shouldRequestReview = false
                 showBugReportSheet = true
             }
-            Button("OK", role: .cancel) {}
+            Button("OK", role: .cancel) {
+                if viewModel.shouldRequestReview {
+                    viewModel.shouldRequestReview = false
+                    let isProjecting = AdMobManager.isProjectingOrMirroring()
+                    if !isProjecting && BingoStorage.shouldRequestReviewForCurrentVersion() {
+                        BingoStorage.markReviewRequestedForCurrentVersion()
+                        requestReview()
+                    }
+                }
+            }
         } message: {
             Text("今回の履歴を自動保存し、新しいゲームの準備が整いました。")
         }
@@ -149,21 +173,13 @@ struct HostScreenView: View {
         }
         // 大画面プロジェクター表示モード（AirPlay / HDMI投影向け）
         .fullScreenCover(isPresented: $showBigScreenMode) {
-            HostBigScreenView(viewModel: viewModel) {
+            HostBigScreenView(viewModel: viewModel, roomCode: syncManager.roomCode) {
                 showBigScreenMode = false
             }
         }
         // イベント進行中に画面が自動スリープしないように制御（fullScreenCover 開閉時の onDisappear で解除されないよう解除処理は行わない）
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
-        }
-        .onChange(of: viewModel.shouldRequestReview) { shouldRequest in
-            guard shouldRequest else { return }
-            viewModel.shouldRequestReview = false
-            if BingoStorage.shouldRequestReviewForCurrentVersion() {
-                BingoStorage.markReviewRequestedForCurrentVersion()
-                requestReview()
-            }
         }
     }
 
@@ -174,7 +190,10 @@ struct HostScreenView: View {
         let savedPlayerCount = viewModel.playerStatuses.count
         let bingoPlayers = viewModel.playerStatuses.values
             .filter { $0.status == .bingo }
-            .sorted { $0.playerName < $1.playerName }
+            .sorted {
+                ((viewModel.bingoRank(for: $0.id) ?? .max), $0.playerName)
+                    < ((viewModel.bingoRank(for: $1.id) ?? .max), $1.playerName)
+            }
         let reachPlayers = viewModel.playerStatuses.values
             .filter { $0.status == .reach }
             .sorted { $0.playerName < $1.playerName }
@@ -311,7 +330,8 @@ struct HostScreenView: View {
                             Button {
                                 inspectingPlayer = item
                             } label: {
-                                Text("🎊 ビンゴ: \(item.playerName) (\(item.bingoLineCount)ライン)")
+                                let rankPrefix = viewModel.bingoRank(for: item.id).map { String(localized: "\($0)位 ") } ?? ""
+                                Text("🎊 \(rankPrefix)\(item.playerName) (\(item.bingoLineCount)ライン)")
                                     .font(.caption.weight(.bold))
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 5)
@@ -976,6 +996,7 @@ struct HostScreenView: View {
 // MARK: - 大画面プロジェクター／TV投影向けフルスクリーン表示モード
 private struct HostBigScreenView: View {
     @ObservedObject var viewModel: HostViewModel
+    let roomCode: String
     let onClose: () -> Void
 
     var body: some View {
@@ -984,7 +1005,7 @@ private struct HostBigScreenView: View {
         let ballColor = column?.color ?? Color.gray
         let drawnSet = Set(viewModel.drawnNumbers)
 
-        ZStack {
+        ZStack(alignment: .top) {
             LinearGradient(
                 colors: [Color(red: 0.06, green: 0.09, blue: 0.18), Color.black],
                 startPoint: .top,
@@ -998,6 +1019,16 @@ private struct HostBigScreenView: View {
                     Text("ビンゴマスター")
                         .font(.headline.weight(.black))
                         .foregroundStyle(.white.opacity(0.9))
+
+                    if !roomCode.isEmpty {
+                        Text("コード \(roomCode)")
+                            .font(.caption.weight(.black).monospacedDigit())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Color.indigo.opacity(0.55))
+                            .foregroundStyle(.white)
+                            .clipShape(Capsule())
+                    }
 
                     Text("残り \(viewModel.remainingNumbers.count)/75")
                         .font(.caption.weight(.bold))
@@ -1155,7 +1186,37 @@ private struct HostBigScreenView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 20)
             }
+
+            // 大画面表示中でもリーチ・ビンゴ達成トーストを見逃さないよう上部へ重ねて表示
+            if let message = viewModel.toastMessage {
+                HStack(spacing: 10) {
+                    Text(message)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 4)
+                    Button {
+                        viewModel.toastMessage = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(
+                    viewModel.toastIsCelebration
+                        ? LinearGradient(colors: [Color.pink, Color.orange], startPoint: .leading, endPoint: .trailing)
+                        : LinearGradient(colors: [Color.orange, Color(red: 1.0, green: 0.45, blue: 0.0)], startPoint: .leading, endPoint: .trailing)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .shadow(color: Color.black.opacity(0.35), radius: 10, y: 4)
+                .padding(.horizontal, 20)
+                .padding(.top, 56)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
         }
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: viewModel.toastMessage)
     }
 }
 
@@ -1164,12 +1225,12 @@ private struct HostInviteQRSheetView: View {
     @Environment(\.dismiss) private var dismiss
     let roomCode: String
 
-    private let appStoreURLString = "https://apps.apple.com/app/id6837661914"
+    private let appStoreURL = AppConfig.appStoreURL
     private let context = CIContext()
     private let filter = CIFilter.qrCodeGenerator()
 
     private var qrImage: UIImage? {
-        filter.message = Data(appStoreURLString.utf8)
+        filter.message = Data(appStoreURL.absoluteString.utf8)
         filter.correctionLevel = "M"
         guard let outputImage = filter.outputImage else { return nil }
         let transformed = outputImage.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
@@ -1230,22 +1291,20 @@ private struct HostInviteQRSheetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .padding(.horizontal, 20)
 
-                    if let shareURL = URL(string: appStoreURLString) {
-                        ShareLink(
-                            item: shareURL,
-                            subject: Text("ビンゴマスター"),
-                            message: Text("ビンゴ大会に参加しよう！こちらからアプリをダウンロードしてください。")
-                        ) {
-                            Label("LINE・AirDrop等でリンクを共有", systemImage: "square.and.arrow.up")
-                                .font(.headline.weight(.bold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                                .background(Color.blue)
-                                .foregroundStyle(.white)
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                        .padding(.horizontal, 24)
+                    ShareLink(
+                        item: appStoreURL,
+                        subject: Text("ビンゴマスター"),
+                        message: Text("ビンゴ大会に参加しよう！こちらからアプリをダウンロードしてください。")
+                    ) {
+                        Label("LINE・AirDrop等でリンクを共有", systemImage: "square.and.arrow.up")
+                            .font(.headline.weight(.bold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(Color.blue)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
+                    .padding(.horizontal, 24)
                 }
                 .padding(.top, 20)
                 .padding(.bottom, 24)
@@ -1300,6 +1359,7 @@ private struct HostPrintCardSheetView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .disabled(isGenerating)
                     .onChange(of: selectedCardCount) { _ in
                         generatedPDFURL = nil
                     }
@@ -1333,7 +1393,9 @@ private struct HostPrintCardSheetView: View {
                         Task.detached(priority: .userInitiated) {
                             let url = BingoCardPDFGenerator.writeTemporaryPDF(cardCount: count)
                             await MainActor.run {
-                                generatedPDFURL = url
+                                if count == selectedCardCount {
+                                    generatedPDFURL = url
+                                }
                                 isGenerating = false
                             }
                         }

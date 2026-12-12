@@ -150,16 +150,28 @@ final class HostViewModel: ObservableObject {
         !isSpinning && !remainingNumbers.isEmpty
     }
 
+    /// ビンゴ達成順（先着順に playerKey を記録し、景品の 1位・2位・3位 判定に使う）
+    @Published private(set) var bingoOrder: [String] = [] {
+        didSet {
+            storage.saveHostBingoOrder(bingoOrder)
+        }
+    }
+
+    /// 該当参加者のビンゴ先着順位（1始まり、未達成は nil）
+    func bingoRank(for playerKey: String) -> Int? {
+        bingoOrder.firstIndex(of: playerKey).map { $0 + 1 }
+    }
+
     init(
         syncManager: BingoSyncManaging,
         storage: BingoStorageProviding = BingoStorage.shared,
-        audioPlayer: BingoAudioPlaying = BingoSoundPlayer.shared,
-        speaker: BingoSpeechProviding = BingoSpeaker.shared
+        audioPlayer: BingoAudioPlaying? = nil,
+        speaker: BingoSpeechProviding? = nil
     ) {
         self.syncManager = syncManager
         self.storage = storage
-        self.audioPlayer = audioPlayer
-        self.speaker = speaker
+        self.audioPlayer = audioPlayer ?? BingoSoundPlayer.shared
+        self.speaker = speaker ?? BingoSpeaker.shared
 
         self.hostID = storage.loadOrCreateHostID()
         self.gameSessionID = storage.loadOrCreateHostGameSessionID()
@@ -168,6 +180,7 @@ final class HostViewModel: ObservableObject {
         self.displayNumber = saved.last
         self.playerStatuses = storage.loadHostPlayerStatuses()
         self.registeredPlayerCards = storage.loadHostRegisteredCards()
+        self.bingoOrder = storage.loadHostBingoOrder()
         self.pastGameHistory = storage.loadPastGameHistory()
 
         if let savedModeRaw = storage.loadHostSpinDurationMode(),
@@ -274,11 +287,16 @@ final class HostViewModel: ObservableObject {
 
         switch verifiedPayload.status {
         case .bingo:
+            if !bingoOrder.contains(playerKey) {
+                bingoOrder.append(playerKey)
+            }
+            let rank = bingoRank(for: playerKey)
+            let rankPrefix = rank.map { String(localized: "\($0)位 ") } ?? ""
             audioPlayer.playBingoEffect()
             if isAutoDrawActive {
                 stopAutoDraw()
             }
-            showToast(String(localized: "🎊 \(verifiedPayload.playerName)さんがビンゴ達成です！（司会者検算OK）"), isCelebration: true)
+            showToast(String(localized: "🎊 \(rankPrefix)\(verifiedPayload.playerName)さんがビンゴ達成です！（司会者検算OK）"), isCelebration: true)
             if isVoiceAnnouncementEnabled {
                 speaker.speakPlayerStatus(playerName: verifiedPayload.playerName, status: .bingo)
             }
@@ -381,6 +399,12 @@ final class HostViewModel: ObservableObject {
     func drawNextNumber() {
         let candidates = remainingNumbers
         guard !isSpinning, !candidates.isEmpty else { return }
+
+        // 自動抽選中に手動で引いた場合も、次の自動抽選までの間隔が短縮されないようカウントダウンをリセットする
+        if isAutoDrawActive {
+            autoDrawCountdown = 0
+            autoDrawShouldDrawNext = false
+        }
 
         isSpinning = true
         speaker.stopSpeaking()
@@ -489,6 +513,8 @@ final class HostViewModel: ObservableObject {
             return nil
         }
         if autoDrawShouldDrawNext {
+            // 番号やリーチの読み上げ中に次の抽選で音声が途切れないよう、発話終了を待ってから抽選する
+            if speaker.isSpeaking { return 300_000_000 }
             autoDrawShouldDrawNext = false
             drawNextNumber()
             return 200_000_000
@@ -555,6 +581,7 @@ final class HostViewModel: ObservableObject {
         displayNumber = nil
         playerStatuses.removeAll()
         registeredPlayerCards.removeAll()
+        bingoOrder.removeAll()
         toastMessage = nil
 
         storage.clearHostData()
@@ -606,6 +633,7 @@ final class HostViewModel: ObservableObject {
         }
         playerStatuses = restoredPlayers
         registeredPlayerCards = restoredCards
+        bingoOrder = []
         reverifyAllPlayersForCurrentDrawnNumbers()
 
         let payload = HostToPlayerPayload(

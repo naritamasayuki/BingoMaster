@@ -184,8 +184,9 @@ final class BingoSpeaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        let stillSpeaking = synthesizer.isSpeaking
         Task { @MainActor in
-            if !synthesizer.isSpeaking {
+            if !stillSpeaking {
                 self.isSpeaking = false
             }
         }

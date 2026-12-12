@@ -64,6 +64,8 @@ protocol BingoStorageProviding {
     func loadHostPlayerStatuses() -> [String: PlayerToHostPayload]
     func saveHostRegisteredCards(_ cards: [String: [Int]])
     func loadHostRegisteredCards() -> [String: [Int]]
+    func saveHostBingoOrder(_ order: [String])
+    func loadHostBingoOrder() -> [String]
     func clearHostData()
     func loadOrCreateHostID() -> String
     func loadOrCreateHostGameSessionID() -> String
@@ -112,6 +114,8 @@ struct DefaultBingoStorage: BingoStorageProviding {
     func loadHostPlayerStatuses() -> [String: PlayerToHostPayload] { BingoStorage.loadHostPlayerStatuses() }
     func saveHostRegisteredCards(_ cards: [String: [Int]]) { BingoStorage.saveHostRegisteredCards(cards) }
     func loadHostRegisteredCards() -> [String: [Int]] { BingoStorage.loadHostRegisteredCards() }
+    func saveHostBingoOrder(_ order: [String]) { BingoStorage.saveHostBingoOrder(order) }
+    func loadHostBingoOrder() -> [String] { BingoStorage.loadHostBingoOrder() }
     func clearHostData() { BingoStorage.clearHostData() }
     func loadOrCreateHostID() -> String { BingoStorage.loadOrCreateHostID() }
     func loadOrCreateHostGameSessionID() -> String { BingoStorage.loadOrCreateHostGameSessionID() }
@@ -157,16 +161,18 @@ struct DefaultBingoStorage: BingoStorageProviding {
 }
 
 enum BingoStorage {
-    static let shared: BingoStorageProviding = DefaultBingoStorage.shared
+    static var shared: BingoStorageProviding { DefaultBingoStorage.shared }
 
     private static let keychainService = "com.naritamasayuki.bingomaster.anticheat"
     private static let maxHistoryCount = 20
 
     private static let activeRoleKey = "BingoMaster.activeRole"
     private static let hostIDKey = "BingoMaster.host.uniqueID"
+    private static let hostRoomCodeKey = "BingoMaster.host.roomCode"
     private static let hostDrawnNumbersKey = "BingoMaster.host.drawnNumbers"
     private static let hostPlayerStatusesKey = "BingoMaster.host.playerStatuses"
     private static let hostRegisteredCardsKey = "BingoMaster.host.registeredCards"
+    private static let hostBingoOrderKey = "BingoMaster.host.bingoOrder"
     private static let hostGameSessionIDKey = "BingoMaster.host.gameSessionID"
     private static let hostSpinDurationModeKey = "BingoMaster.host.spinDurationMode"
     private static let hostPastGameHistoryKey = "BingoMaster.host.pastGameHistory"
@@ -323,10 +329,34 @@ enum BingoStorage {
         loadCodable([String: [Int]].self, forKey: hostRegisteredCardsKey) ?? [:]
     }
 
+    static func saveHostBingoOrder(_ order: [String]) {
+        saveCodable(order, forKey: hostBingoOrderKey)
+    }
+
+    static func loadHostBingoOrder() -> [String] {
+        loadCodable([String].self, forKey: hostBingoOrderKey) ?? []
+    }
+
+    static func loadOrCreateHostRoomCode() -> String {
+        if let existing = UserDefaults.standard.string(forKey: hostRoomCodeKey),
+           existing.count == 4, Int(existing) != nil {
+            return existing
+        }
+        return regenerateHostRoomCode()
+    }
+
+    @discardableResult
+    static func regenerateHostRoomCode() -> String {
+        let code = String(format: "%04d", Int.random(in: 1000...9999))
+        UserDefaults.standard.set(code, forKey: hostRoomCodeKey)
+        return code
+    }
+
     static func clearHostData() {
         UserDefaults.standard.removeObject(forKey: hostDrawnNumbersKey)
         UserDefaults.standard.removeObject(forKey: hostPlayerStatusesKey)
         UserDefaults.standard.removeObject(forKey: hostRegisteredCardsKey)
+        UserDefaults.standard.removeObject(forKey: hostBingoOrderKey)
     }
 
     static func loadOrCreateHostID() -> String {

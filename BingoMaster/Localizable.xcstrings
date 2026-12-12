@@ -7435,6 +7435,351 @@
           }
         }
       }
+    },
+    "%lld位 ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "#%lld "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第%lld名 "
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第%lld名 "
+          }
+        }
+      }
+    },
+    "🎊 %@%@さんがビンゴ達成です！（司会者検算OK）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "🎊 %@%@ got BINGO! (Verified by Host)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "🎊 %@%@ 宾果达成！（主持人核验通过）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "🎊 %@%@ 賓果達成！（主持人核驗通過）"
+          }
+        }
+      }
+    },
+    "🎊 %@%@ (%lldライン)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "🎊 %@%@ (%lld line(s))"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "🎊 %@%@（%lld连线）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "🎊 %@%@（%lld連線）"
+          }
+        }
+      }
+    },
+    "モード選択に戻りますか？": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return to Mode Selection?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要返回模式选择吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要返回模式選擇嗎？"
+          }
+        }
+      }
+    },
+    "モード選択へ戻る": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return to Menu"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回模式选择"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回模式選擇"
+          }
+        }
+      }
+    },
+    "現在の参加者とのP2P接続が一時的に切断されます。出目履歴とルームコードは保存されているため、司会者モードに戻れば続きから再開できます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current P2P connections with players will be paused. Your drawn numbers and room code are saved so you can resume anytime."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与当前参与者的 P2P 连接将暂时断开。开奖记录和房间号已自动保存，返回主持人模式即可继续。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "與目前參與者的 P2P 連線將暫時中斷。開獎紀錄與房間代碼已自動儲存，返回主持人模式即可繼續。"
+          }
+        }
+      }
+    },
+    "コード %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "房间号 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代碼 %@"
+          }
+        }
+      }
+    },
+    "別の司会者に接続されたため切断しました。元の司会者の近くで再接続するか、左上の「モード選択へ」から現在のゲームを終了してください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnected because a different host was detected. Move closer to your original host to reconnect, or tap Mode Selection to leave the current game."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检测到连接了其他主持人，已自动断开。请靠近原主持人重新连接，或点击左上角「返回模式选择」结束当前游戏。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "偵測到連線至其他主持人，已自動中斷。請靠近原主持人重新連線，或點擊左上角「返回模式選擇」結束目前遊戲。"
+          }
+        }
+      }
+    },
+    "司会者が満員（最大7人）です": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host is Full (Max 7 Players)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持人已满员（最多7人）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持人已滿員（最多7人）"
+          }
+        }
+      }
+    },
+    "アプリ同士の同時接続は最大7人までです。満員の場合は司会者の印刷用カードPDFをご利用ください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to 7 players can connect simultaneously via P2P. For larger groups, please use the host's printable PDF cards."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用间 P2P 同时连接最多支持 7 人。满员时请使用主持人的打印用 PDF 卡片。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "應用程式間 P2P 同時連線最多支援 7 人。滿員時請使用主持人的列印用 PDF 卡片。"
+          }
+        }
+      }
+    },
+    "満員（最大7人）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full (Max 7)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已满员（最多7人）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已滿員（最多7人）"
+          }
+        }
+      }
+    },
+    "完了": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
+        }
+      }
+    },
+    "司会者がゲームをリセットしたため、これまでのカード履歴を自動保存し、新しいビンゴカードが配られました。次回はあなたが司会者として進行してみるのもおすすめです！": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The host reset the game. Your previous card has been saved to history and a new card has been dealt. Try hosting the next game yourself too!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持人已重置游戏，之前的卡片记录已自动保存并为您发放了新卡片。下次也可以试试由您来担任主持人哦！"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持人已重置遊戲，先前的卡片紀錄已自動儲存並為您發放了新卡片。下次也可以試試由您來擔任主持人喔！"
+          }
+        }
+      }
+    },
+    "・Wi-Fi と Bluetooth をオンにしておくと、面倒なペアリング操作なしで近くの司会者と自動接続されます（P2P同時参加は最大7人まで／8人以上の会場では司会者画面の「印刷用カードPDF」も併用できます）。\n・ゲーム途中の参加やアプリ再起動でも、これまでの出目とカードの状態は自動的に復元されます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• Turn on Wi-Fi and Bluetooth to auto-connect to a nearby host with no pairing needed (up to 7 P2P players; for 8+ guests, combine with Printable PDF Cards on the Host screen).\n• Even if you join late or restart the app, drawn numbers and card state are automatically restored."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "・只需开启 Wi-Fi 和蓝牙，无需繁琐配对即可自动连接附近的主持人（P2P 同时连接最多 7 人，8 人以上活动可搭配主持人界面的「打印用卡片 PDF」）。\n・即使中途加入或重启应用，之前的开奖号码和卡片状态也会自动恢复。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "・只要開啟 Wi-Fi 與藍牙，免去繁瑣配對即可自動連線附近的主持人（P2P 同時連線最多 7 人，8 人以上活動可搭配主持人畫面的「列印用卡片 PDF」）。\n・即使中途加入或重新啟動應用程式，先前的開獎號碼與卡片狀態也會自動還原。"
+          }
+        }
+      }
+    },
+    "広告のプライバシー設定を変更する": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage Ad Privacy Settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改广告隐私设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "變更廣告隱私權設定"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

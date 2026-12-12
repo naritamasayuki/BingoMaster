@@ -74,8 +74,8 @@ enum BugReportBuilder {
         roleLabel: String,
         drawnCount: Int,
         connectedPeerCount: Int,
-        systemVersion: String = UIDevice.current.systemVersion,
-        deviceModel: String = UIDevice.current.model
+        systemVersion: String,
+        deviceModel: String
     ) -> String {
         let appVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0"
         let buildNumber = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "1"
@@ -184,7 +184,9 @@ struct BugReportSheetView: View {
             userDescription: descriptionText,
             roleLabel: roleLabel,
             drawnCount: drawnCount,
-            connectedPeerCount: connectedPeerCount
+            connectedPeerCount: connectedPeerCount,
+            systemVersion: UIDevice.current.systemVersion,
+            deviceModel: UIDevice.current.model
         )
     }
 

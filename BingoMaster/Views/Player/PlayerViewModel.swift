@@ -24,8 +24,10 @@ final class PlayerViewModel: ObservableObject {
 
     /// 初回起動時にデフォルト名「iPhone」のままにならないよう、ニックネーム設定を促すフラグ
     @Published var needsInitialNicknameSetup: Bool = false
-    /// ビンゴ達成時に App Store レビュー依頼を促すフラグ
+    /// リセット完了アラートを閉じた後に App Store レビュー依頼を促すフラグ
     @Published var shouldRequestReview: Bool = false
+    /// 現在のゲームでビンゴを達成したか（ゲーム途中の割り込みを避け、リセット後にレビュー依頼するための保持フラグ）
+    private var didAchieveBingoInCurrentGame: Bool = false
 
     @Published var playerName: String
     @Published private(set) var latestDrawnNumber: Int?
@@ -69,11 +71,12 @@ final class PlayerViewModel: ObservableObject {
     init(
         syncManager: BingoSyncManaging,
         storage: BingoStorageProviding = BingoStorage.shared,
-        audioPlayer: BingoAudioPlaying = BingoSoundPlayer.shared
+        audioPlayer: BingoAudioPlaying? = nil
     ) {
+        let resolvedAudio = audioPlayer ?? BingoSoundPlayer.shared
         self.syncManager = syncManager
         self.storage = storage
-        self.audioPlayer = audioPlayer
+        self.audioPlayer = resolvedAudio
 
         self.playerID = storage.loadOrCreatePlayerID()
         if let savedName = storage.loadPlayerName()?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -87,9 +90,11 @@ final class PlayerViewModel: ObservableObject {
         self.isAutoPunch = storage.loadPlayerIsAutoPunch()
         let savedSoundEnabled = storage.loadPlayerIsSoundEnabled()
         self.isSoundEnabled = savedSoundEnabled
-        audioPlayer.isSoundEnabled = savedSoundEnabled
+        resolvedAudio.isSoundEnabled = savedSoundEnabled
         self.currentGameSessionID = storage.loadPlayerGameSessionID()
-        self.lockedHostID = storage.loadPlayerLockedHostID()
+        let savedLockedHostID = storage.loadPlayerLockedHostID()
+        self.lockedHostID = savedLockedHostID
+        self.syncManager.preferredHostID = savedLockedHostID
         self.pastGameHistory = storage.loadPlayerPastGameHistory()
 
         let savedDrawnNumbers = storage.loadPlayerDrawnNumbers()
@@ -170,13 +175,16 @@ final class PlayerViewModel: ObservableObject {
            lockedHost != payload.hostID {
             BingoLogger.logWarning(
                 BingoLogger.game,
-                context: "ロック中の司会者ID(\(lockedHost))と異なるホストID(\(payload.hostID))からのペイロードを遮断しました"
+                context: "ロック中の司会者ID(\(lockedHost))と異なるホストID(\(payload.hostID))からのペイロードを遮断し切断しました"
             )
+            syncManager.disconnectCurrentHost()
+            antiCheatAlertMessage = String(localized: "別の司会者に接続されたため切断しました。元の司会者の近くで再接続するか、左上の「モード選択へ」から現在のゲームを終了してください。")
             return
         }
 
         if !payload.hostID.isEmpty {
             lockedHostID = payload.hostID
+            syncManager.preferredHostID = payload.hostID
             storage.savePlayerLockedHostID(payload.hostID)
         }
 
@@ -230,7 +238,9 @@ final class PlayerViewModel: ObservableObject {
         pastGameHistory = storage.loadPlayerPastGameHistory()
 
         lockedHostID = nil
+        syncManager.preferredHostID = nil
         currentGameSessionID = nil
+        didAchieveBingoInCurrentGame = false
         storage.clearPlayerLockedHostID()
         storage.clearPlayerCardCells()
 
@@ -389,6 +399,13 @@ final class PlayerViewModel: ObservableObject {
         showHostResetNoticeAlert = true
     }
 
+    /// 「ゲームがリセットされました」アラートを閉じた後に呼ぶ（アラートやゲーム途中とレビュー依頼を重ねない）
+    func requestReviewIfBingoAchievedInLastGame() {
+        guard didAchieveBingoInCurrentGame else { return }
+        didAchieveBingoInCurrentGame = false
+        shouldRequestReview = true
+    }
+
     /// 縦横斜め12ラインを走査し、新規リーチまたはビンゴ達成時にエフェクト表示＆司会者へ最新カード穴あけ状態を送信
     private func evaluateAndNotifyIfChanged() {
         let oldEvaluation = evaluation
@@ -402,7 +419,7 @@ final class PlayerViewModel: ObservableObject {
             audioPlayer.playBingoEffect()
             celebrationBannerText = String(localized: "🎊 ビンゴ達成！（\(newEvaluation.bingoLineCount)ライン）🎊")
             showConfetti = true
-            shouldRequestReview = true
+            didAchieveBingoInCurrentGame = true
         } else if didAchieveNewReach {
             audioPlayer.playReachEffect()
             celebrationBannerText = String(localized: "🔥 リーチ！（\(newEvaluation.reachLineCount)ライン）🔥")

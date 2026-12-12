@@ -3,6 +3,7 @@ import SwiftUI
 struct RoleSelectionView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var syncManager = MultipeerSyncManager()
+    @ObservedObject private var adManager = AdMobManager.shared
     @State private var selectedRole: MultipeerSyncManager.Role = .none
     @State private var hostViewModel: HostViewModel?
     @State private var playerViewModel: PlayerViewModel?
@@ -169,7 +170,7 @@ struct RoleSelectionView: View {
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.primary)
 
-                        Text("・Wi-Fi と Bluetooth をオンにしておくと、面倒なペアリング操作なしで近くの司会者と自動接続されます。\n・ゲーム途中の参加やアプリ再起動でも、これまでの出目とカードの状態は自動的に復元されます。")
+                        Text("・Wi-Fi と Bluetooth をオンにしておくと、面倒なペアリング操作なしで近くの司会者と自動接続されます（P2P同時参加は最大7人まで／8人以上の会場では司会者画面の「印刷用カードPDF」も併用できます）。\n・ゲーム途中の参加やアプリ再起動でも、これまでの出目とカードの状態は自動的に復元されます。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineSpacing(3)
@@ -246,6 +247,15 @@ struct RoleSelectionView: View {
                     if let policyURL = URL(string: "https://naritamasayuki.github.io/BingoMaster/") {
                         Link("プライバシーポリシー（Web版）を開く", destination: policyURL)
                             .font(.caption.weight(.semibold))
+                    }
+
+                    if adManager.isPrivacyOptionsRequired {
+                        Button("広告のプライバシー設定を変更する") {
+                            Task {
+                                await adManager.presentPrivacyOptionsForm()
+                            }
+                        }
+                        .font(.caption.weight(.semibold))
                     }
                 }
 

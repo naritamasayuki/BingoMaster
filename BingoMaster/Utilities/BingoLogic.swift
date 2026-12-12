@@ -1,4 +1,6 @@
+import CoreImage.CIFilterBuiltins
 import Foundation
+import SwiftUI
 import UIKit
 
 struct BingoEvaluationResult: Equatable {
@@ -316,22 +318,17 @@ enum BingoCardPDFGenerator {
         ]
         serialText.draw(in: titleRect, withAttributes: serialAttrs)
 
-        // 5×5 グリッド領域（正方形に近い中央配置）
-        let gridTop = rect.minY + 38
-        let availableHeight = rect.height - 54
-        let gridSide = min(rect.width - 32, availableHeight)
-        let gridOriginX = rect.midX - (gridSide / 2)
-        let headerHeight: CGFloat = gridSide * 0.14
-        let cellSize = (gridSide - headerHeight) / 5.0
+        // 5×5 グリッド領域（横幅 cellSize*5 で厳密に中央揃え）
+        let gridTop = rect.minY + 36
+        let footerSpace: CGFloat = 34
+        let availableHeight = rect.height - 36 - footerSpace - 8
+        let headerHeight: CGFloat = min(38, availableHeight * 0.14)
+        let cellSize = min((rect.width - 32) / 5.0, (availableHeight - headerHeight) / 5.0)
+        let gridWidth = cellSize * 5.0
+        let gridOriginX = rect.midX - (gridWidth / 2.0)
 
-        let columnHeaders = ["B", "I", "N", "G", "O"]
-        let columnColors: [UIColor] = [
-            UIColor.systemBlue,
-            UIColor.systemIndigo,
-            UIColor.systemPurple,
-            UIColor.systemGreen,
-            UIColor.systemOrange
-        ]
+        let columnHeaders = BingoColumn.allCases.map { $0.rawValue }
+        let columnColors = BingoColumn.allCases.map { UIColor($0.color) }
 
         let centerParagraph = NSMutableParagraphStyle()
         centerParagraph.alignment = .center
@@ -394,5 +391,32 @@ enum BingoCardPDFGenerator {
                 )
             }
         }
+
+        // フッター（紙カードからアプリへのインストール導線：QRコード＋アプリ検索名）
+        let footerY = rect.maxY - 32
+        if let qrImage = makeAppStoreQRImage() {
+            let qrRect = CGRect(x: rect.minX + 14, y: footerY - 2, width: 26, height: 26)
+            qrImage.draw(in: qrRect)
+        }
+        let footerAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 9, weight: .semibold),
+            .foregroundColor: UIColor.secondaryLabel
+        ]
+        let footerText = "無料iPhoneアプリ「ビンゴマスター」で検索 ｜ 次回の幹事もスマホ1台で簡単進行"
+        footerText.draw(
+            in: CGRect(x: rect.minX + 46, y: footerY + 5, width: rect.width - 60, height: 18),
+            withAttributes: footerAttrs
+        )
+    }
+
+    private static func makeAppStoreQRImage() -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(AppConfig.appStoreURL.absoluteString.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 6, y: 6))
+        let ciContext = CIContext()
+        guard let cgImage = ciContext.createCGImage(scaled, from: scaled.extent) else { return nil }
+        return UIImage(cgImage: cgImage)
     }
 }

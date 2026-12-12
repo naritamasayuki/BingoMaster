@@ -11,6 +11,7 @@ final class InMemoryBingoStorage: BingoStorageProviding {
     var hostDrawnNumbers: [Int] = []
     var hostPlayerStatuses: [String: PlayerToHostPayload] = [:]
     var hostRegisteredCards: [String: [Int]] = [:]
+    var hostBingoOrder: [String] = []
     var hostSpinDurationMode: String?
     var pastGameHistory: [PastGameRecord] = []
 
@@ -33,10 +34,13 @@ final class InMemoryBingoStorage: BingoStorageProviding {
     func loadHostPlayerStatuses() -> [String: PlayerToHostPayload] { hostPlayerStatuses }
     func saveHostRegisteredCards(_ cards: [String: [Int]]) { hostRegisteredCards = cards }
     func loadHostRegisteredCards() -> [String: [Int]] { hostRegisteredCards }
+    func saveHostBingoOrder(_ order: [String]) { hostBingoOrder = order }
+    func loadHostBingoOrder() -> [String] { hostBingoOrder }
     func clearHostData() {
         hostDrawnNumbers = []
         hostPlayerStatuses = [:]
         hostRegisteredCards = [:]
+        hostBingoOrder = []
     }
     func loadOrCreateHostID() -> String { hostID }
     func loadOrCreateHostGameSessionID() -> String { hostGameSessionID }
@@ -103,6 +107,8 @@ final class InMemoryBingoStorage: BingoStorageProviding {
 final class MockBingoSyncManager: BingoSyncManaging {
     var connectedPeerNames: [String] = []
     var isActive: Bool = false
+    var preferredHostID: String?
+    private(set) var disconnectCurrentHostCount = 0
 
     var onPeerConnectedToHost: ((MCPeerID) -> Void)?
     var onPeerConnectedToPlayer: ((MCPeerID) -> Void)?
@@ -115,6 +121,7 @@ final class MockBingoSyncManager: BingoSyncManaging {
     func startHosting() { isActive = true }
     func startBrowsing() { isActive = true }
     func stop() { isActive = false }
+    func disconnectCurrentHost() { disconnectCurrentHostCount += 1 }
 
     func sendHostPayload(_ payload: HostToPlayerPayload, to targetPeers: [MCPeerID]?) {
         sentHostPayloads.append(payload)
@@ -726,5 +733,112 @@ final class BingoMasterTests: XCTestCase {
             XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
             try? FileManager.default.removeItem(at: url)
         }
+    }
+
+    @MainActor
+    func testHostRecordsBingoRankOrderAndClearsOnReset() {
+        let storage = InMemoryBingoStorage()
+        let cardA = BingoLogic.generateCard().map { $0.number }
+        let cardB = BingoLogic.generateCard().map { $0.number }
+        let rowA = [cardA[10], cardA[11], cardA[13], cardA[14]]
+        let rowB = [cardB[10], cardB[11], cardB[13], cardB[14]]
+        storage.hostDrawnNumbers = Array(Set(rowA + rowB))
+
+        let sync = MockBingoSyncManager()
+        let hostVM = HostViewModel(
+            syncManager: sync,
+            storage: storage,
+            audioPlayer: MockBingoAudioPlayer(),
+            speaker: MockBingoSpeaker()
+        )
+
+        // 先に B、次に A がビンゴ達成
+        hostVM.handleReceivedPlayerPayload(PlayerToHostPayload(
+            playerID: "player-B",
+            playerName: "はなこ",
+            status: .bingo,
+            bingoLineCount: 1,
+            reachLineCount: 0,
+            cardNumbers: cardB,
+            punchedIndices: [10, 11, 12, 13, 14],
+            requestSync: false
+        ))
+        hostVM.handleReceivedPlayerPayload(PlayerToHostPayload(
+            playerID: "player-A",
+            playerName: "たろう",
+            status: .bingo,
+            bingoLineCount: 1,
+            reachLineCount: 0,
+            cardNumbers: cardA,
+            punchedIndices: [10, 11, 12, 13, 14],
+            requestSync: false
+        ))
+
+        XCTAssertEqual(hostVM.bingoRank(for: "player-B"), 1, "先着1位が記録されること")
+        XCTAssertEqual(hostVM.bingoRank(for: "player-A"), 2, "先着2位が記録されること")
+        XCTAssertEqual(storage.hostBingoOrder, ["player-B", "player-A"])
+
+        hostVM.confirmResetGame()
+        XCTAssertNil(hostVM.bingoRank(for: "player-B"))
+        XCTAssertTrue(hostVM.bingoOrder.isEmpty)
+    }
+
+    @MainActor
+    func testPlayerDisconnectsWhenLockedHostMismatchesAndDefersReviewUntilResetDismiss() {
+        let storage = InMemoryBingoStorage()
+        let sync = MockBingoSyncManager()
+        let playerVM = PlayerViewModel(syncManager: sync, storage: storage, audioPlayer: MockBingoAudioPlayer())
+        let cardNumbers = playerVM.cardCells.map { $0.number }
+        let rowNumbers = [cardNumbers[10], cardNumbers[11], cardNumbers[13], cardNumbers[14]]
+
+        playerVM.handleReceivedHostPayload(HostToPlayerPayload(
+            action: .drawNumber,
+            hostID: "host-A",
+            gameSessionID: "session-1",
+            latestNumber: rowNumbers.last,
+            drawnNumbers: rowNumbers,
+            lockedPlayerCards: [playerVM.playerID: cardNumbers]
+        ))
+        XCTAssertEqual(sync.preferredHostID, "host-A")
+
+        // ビンゴ達成時点ではゲーム途中なのでまだレビュー依頼フラグを立てない
+        [10, 11, 13, 14].forEach { playerVM.tapCell(at: $0) }
+        XCTAssertEqual(playerVM.evaluation.status, .bingo)
+        XCTAssertFalse(playerVM.shouldRequestReview, "ビンゴ直後のゲーム途中ではレビュー依頼を出さないこと")
+
+        // 別の司会者から届いたら切断＆通知されること
+        playerVM.handleReceivedHostPayload(HostToPlayerPayload(
+            action: .drawNumber,
+            hostID: "host-B",
+            gameSessionID: "session-other",
+            latestNumber: 1,
+            drawnNumbers: [1],
+            lockedPlayerCards: [:]
+        ))
+        XCTAssertEqual(sync.disconnectCurrentHostCount, 1)
+        XCTAssertNotNil(playerVM.antiCheatAlertMessage)
+
+        // リセット通知のアラートを閉じた後に初めてレビュー依頼フラグが立つこと
+        playerVM.handleReceivedHostPayload(HostToPlayerPayload(
+            action: .resetGame,
+            hostID: "host-A",
+            gameSessionID: "session-2",
+            latestNumber: nil,
+            drawnNumbers: [],
+            lockedPlayerCards: [:]
+        ))
+        XCTAssertFalse(playerVM.shouldRequestReview)
+        playerVM.requestReviewIfBingoAchievedInLastGame()
+        XCTAssertTrue(playerVM.shouldRequestReview)
+    }
+
+    func testMultipeerHostTagIsStableSixteenHexCharsAndAppStoreURLIsValid() {
+        let tag1 = MultipeerSyncManager.hostTag(for: "host-uuid-1234")
+        let tag2 = MultipeerSyncManager.hostTag(for: "host-uuid-1234")
+        let tagOther = MultipeerSyncManager.hostTag(for: "host-uuid-9999")
+        XCTAssertEqual(tag1, tag2)
+        XCTAssertEqual(tag1.count, 16)
+        XCTAssertNotEqual(tag1, tagOther)
+        XCTAssertEqual(AppConfig.appStoreURL.absoluteString, "https://apps.apple.com/app/id6837661914")
     }
 }

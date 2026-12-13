@@ -4,6 +4,10 @@
 <dict>
 	<key>AdMobBannerUnitID</key>
 	<string>ca-app-pub-4261439423960578/9866673659</string>
+	<key>AdMobBetweenGamesUnitID</key>
+	<string>ca-app-pub-4261439423960578/4836529596</string>
+	<key>AdMobEventPerkRewardedUnitID</key>
+	<string>ca-app-pub-4261439423960578/4533277261</string>
 	<key>BugReportSupportEmail</key>
 	<string>doronko.narunaru@gmail.com</string>
 	<key>BugReportWebFormURL</key>

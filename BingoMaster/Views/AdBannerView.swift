@@ -138,13 +138,14 @@ struct AdBannerView: View {
     var hideWhenMirroring: Bool = false
 
     @ObservedObject private var adManager = AdMobManager.shared
+    @ObservedObject private var upgradeStore = HostUpgradeStore.shared
     @State private var isAdLoaded = false
     @State private var bannerHeight: CGFloat = 54
     @State private var isScreenMirrored = AdMobManager.isProjectingOrMirroring()
 
     var body: some View {
         Group {
-            if hideWhenMirroring && isScreenMirrored {
+            if upgradeStore.isAdFree || (hideWhenMirroring && isScreenMirrored) {
                 EmptyView()
             } else {
                 VStack(spacing: 0) {
@@ -153,13 +154,17 @@ struct AdBannerView: View {
                     ZStack {
                         #if canImport(GoogleMobileAds)
                         if adManager.isInitialized, let unitID = adManager.effectiveBannerUnitID {
-                            AdMobBannerRepresentableView(
-                                adUnitID: unitID,
-                                reloadGeneration: adManager.reloadGeneration,
-                                isAdLoaded: $isAdLoaded,
-                                bannerHeight: $bannerHeight
-                            )
-                            .frame(width: 320, height: 50)
+                            GeometryReader { proxy in
+                                AdMobBannerRepresentableView(
+                                    adUnitID: unitID,
+                                    width: max(320, proxy.size.width),
+                                    reloadGeneration: adManager.reloadGeneration,
+                                    isAdLoaded: $isAdLoaded,
+                                    bannerHeight: $bannerHeight
+                                )
+                                .frame(width: max(320, proxy.size.width), height: bannerHeight)
+                            }
+                            .frame(height: bannerHeight)
                         }
                         #endif
 
@@ -228,6 +233,7 @@ struct AdBannerView: View {
 #if canImport(GoogleMobileAds)
 private struct AdMobBannerRepresentableView: UIViewRepresentable {
     let adUnitID: String
+    let width: CGFloat
     let reloadGeneration: Int
     @Binding var isAdLoaded: Bool
     @Binding var bannerHeight: CGFloat
@@ -237,12 +243,13 @@ private struct AdMobBannerRepresentableView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> BannerView {
-        let adaptiveSize = Self.resolvedAdSize()
+        let adaptiveSize = Self.resolvedAdSize(forWidth: width)
         let banner = BannerView(adSize: adaptiveSize)
         banner.adUnitID = adUnitID
         banner.delegate = context.coordinator
         context.coordinator.bannerView = banner
         context.coordinator.lastReloadGeneration = reloadGeneration
+        context.coordinator.lastAppliedWidth = width
 
         let targetHeight = max(50, adaptiveSize.size.height)
         Task { @MainActor in
@@ -263,6 +270,21 @@ private struct AdMobBannerRepresentableView: UIViewRepresentable {
         if uiView.rootViewController == nil, let rootVC = Self.activeRootViewController() {
             uiView.rootViewController = rootVC
         }
+        if abs(context.coordinator.lastAppliedWidth - width) > 24 {
+            context.coordinator.lastAppliedWidth = width
+            let newSize = Self.resolvedAdSize(forWidth: width)
+            uiView.adSize = newSize
+            let targetHeight = max(50, newSize.size.height)
+            Task { @MainActor in
+                if abs(self.bannerHeight - targetHeight) > 1 {
+                    self.bannerHeight = targetHeight
+                }
+            }
+            if uiView.rootViewController != nil {
+                context.coordinator.requestAdLoad(on: uiView)
+                return
+            }
+        }
         if !context.coordinator.hasLoadedInitialRequest, uiView.rootViewController != nil {
             context.coordinator.requestAdLoad(on: uiView)
             return
@@ -277,8 +299,8 @@ private struct AdMobBannerRepresentableView: UIViewRepresentable {
         }
     }
 
-    private static func resolvedAdSize() -> AdSize {
-        AdSizeBanner
+    private static func resolvedAdSize(forWidth width: CGFloat) -> AdSize {
+        largeAnchoredAdaptiveBanner(width: max(320, width))
     }
 
     private static func activeRootViewController() -> UIViewController? {
@@ -303,6 +325,7 @@ private struct AdMobBannerRepresentableView: UIViewRepresentable {
         var hasLoadedInitialRequest = false
         var didReceiveAd = false
         var lastReloadGeneration = 0
+        var lastAppliedWidth: CGFloat = 320
         var retryAttempt = 0
         private var retryTask: Task<Void, Never>?
 
@@ -371,3 +394,160 @@ private struct AdMobBannerRepresentableView: UIViewRepresentable {
     }
 }
 #endif
+
+// MARK: - 参加者向け：ゲーム区切りインタースティシャル広告
+
+/// 参加者の端末でのみ、司会者がゲームをリセットした区切り（10球以上プレイ済み・15分クールダウン・未課金）に1回だけ表示するインタースティシャル広告
+@MainActor
+final class BetweenGamesInterstitial {
+    static let shared = BetweenGamesInterstitial()
+
+    private static let testInterstitialUnitID = "ca-app-pub-3940256099942544/4411468910"
+    private static let cooldownSeconds: TimeInterval = 15 * 60
+
+    private var lastShownAt: Date?
+    private var isLoading = false
+    #if canImport(GoogleMobileAds)
+    private var ad: InterstitialAd?
+    #endif
+
+    private init() {}
+
+    private var effectiveUnitID: String? {
+        #if DEBUG
+        return Self.testInterstitialUnitID
+        #else
+        return AppConfig.adMobInterstitialUnitID
+        #endif
+    }
+
+    /// 30球目前後など、ゲーム終盤に先読みする
+    func preloadIfNeeded() {
+        #if canImport(GoogleMobileAds)
+        guard ad == nil,
+              !isLoading,
+              !HostUpgradeStore.shared.isAdFree,
+              AdMobManager.shared.isInitialized,
+              ConsentInformation.shared.canRequestAds,
+              let unitID = effectiveUnitID else {
+            return
+        }
+        isLoading = true
+        InterstitialAd.load(with: unitID, request: Request()) { [weak self] loadedAd, error in
+            Task { @MainActor in
+                guard let self else { return }
+                self.isLoading = false
+                if let error {
+                    BingoLogger.logWarning(BingoLogger.game, context: "インタースティシャル広告の先読みに失敗しました: \(error.localizedDescription)")
+                    return
+                }
+                self.ad = loadedAd
+                BingoLogger.logInfo(BingoLogger.game, message: "インタースティシャル広告を先読みしました")
+            }
+        }
+        #endif
+    }
+
+    /// 参加者が「ゲームがリセットされました」アラートの OK を押した時だけ呼ぶ
+    func showIfAppropriate(previousGameDrawCount: Int, currentDrawCount: Int) {
+        #if canImport(GoogleMobileAds)
+        guard !HostUpgradeStore.shared.isAdFree,
+              previousGameDrawCount >= 10,
+              currentDrawCount == 0,
+              ConsentInformation.shared.canRequestAds,
+              lastShownAt.map({ Date().timeIntervalSince($0) >= Self.cooldownSeconds }) ?? true,
+              let ad,
+              let root = AdMobManager.topViewController() else {
+            return
+        }
+        ad.present(from: root)
+        lastShownAt = Date()
+        self.ad = nil
+        BingoLogger.logInfo(BingoLogger.game, message: "ゲーム区切りインタースティシャル広告を表示しました")
+        #endif
+    }
+}
+
+// MARK: - 司会者向け：イベント演出1回体験リワード広告
+
+/// 司会者が準備中（0球・非投影・未課金）にボタンを押した時だけ再生し、12時間イベント演出（イベント名・テーマ・100枚PDF・景品割当）を解放するリワード広告
+@MainActor
+final class EventPerkRewardedAd: ObservableObject {
+    static let shared = EventPerkRewardedAd()
+
+    private static let testRewardedUnitID = "ca-app-pub-3940256099942544/1712485313"
+
+    @Published private(set) var isReady = false
+    @Published private(set) var isLoading = false
+    @Published var feedbackMessage: String?
+
+    #if canImport(GoogleMobileAds)
+    private var ad: RewardedAd?
+    #endif
+
+    private init() {}
+
+    var isUnitConfigured: Bool {
+        effectiveUnitID != nil
+    }
+
+    private var effectiveUnitID: String? {
+        #if DEBUG
+        return Self.testRewardedUnitID
+        #else
+        return AppConfig.adMobRewardedUnitID
+        #endif
+    }
+
+    func loadIfNeeded() {
+        #if canImport(GoogleMobileAds)
+        guard ad == nil,
+              !isLoading,
+              !HostUpgradeStore.shared.isAdFree,
+              AdMobManager.shared.isInitialized,
+              ConsentInformation.shared.canRequestAds,
+              let unitID = effectiveUnitID else {
+            return
+        }
+        isLoading = true
+        RewardedAd.load(with: unitID, request: Request()) { [weak self] loadedAd, error in
+            Task { @MainActor in
+                guard let self else { return }
+                self.isLoading = false
+                if let error {
+                    self.isReady = false
+                    BingoLogger.logWarning(BingoLogger.game, context: "リワード広告の読み込みに失敗しました: \(error.localizedDescription)")
+                    return
+                }
+                self.ad = loadedAd
+                self.isReady = loadedAd != nil
+            }
+        }
+        #endif
+    }
+
+    func showIfReady(isProjecting: Bool) {
+        feedbackMessage = nil
+        guard !isProjecting else {
+            feedbackMessage = String(localized: "外部スクリーン投影中は動画広告を表示できません。")
+            return
+        }
+        #if canImport(GoogleMobileAds)
+        guard let ad, let root = AdMobManager.topViewController() else {
+            feedbackMessage = String(localized: "現在表示できる動画広告がありません。通信状況をご確認のうえ、しばらくしてからお試しください。")
+            loadIfNeeded()
+            return
+        }
+        self.ad = nil
+        self.isReady = false
+        ad.present(from: root) {
+            Task { @MainActor in
+                HostUpgradeStore.shared.grantTemporaryEventPerk(hours: 12)
+                self.feedbackMessage = String(localized: "イベント演出機能（12時間）を解放しました！")
+            }
+        }
+        #else
+        feedbackMessage = String(localized: "現在この環境では動画広告を利用できません。")
+        #endif
+    }
+}

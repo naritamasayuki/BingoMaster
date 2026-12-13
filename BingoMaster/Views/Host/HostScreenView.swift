@@ -8,11 +8,13 @@ struct HostScreenView: View {
     @ObservedObject var viewModel: HostViewModel
     @ObservedObject var syncManager: MultipeerSyncManager
     @ObservedObject private var speaker = BingoSpeaker.shared
+    @ObservedObject private var upgradeStore = HostUpgradeStore.shared
     let onExitRole: () -> Void
 
     @State private var showPastHistorySheet: Bool = false
     @State private var showBugReportSheet: Bool = false
     @State private var showPartyGoodsSheet: Bool = false
+    @State private var showUpgradeSheet: Bool = false
     @State private var showBigScreenMode: Bool = false
     @State private var showInviteQRSheet: Bool = false
     @State private var showPrintCardSheet: Bool = false
@@ -29,6 +31,13 @@ struct HostScreenView: View {
                 VStack(spacing: 16) {
                     // 1. 接続ステータス＆参加者リーチ・ビンゴ集計バー
                     connectionAndStatusBar
+
+                    // 準備中（出目0球・非投影）のときだけ季節の景品 PR カードを上部に表示
+                    if viewModel.drawnNumbers.isEmpty && !AdMobManager.isProjectingOrMirroring() {
+                        PartyGoodsBannerCard {
+                            showPartyGoodsSheet = true
+                        }
+                    }
 
                     // 2. 特大ルーレットボール＆抽選コントロール
                     ballAndControlsSection
@@ -81,6 +90,14 @@ struct HostScreenView: View {
                         .foregroundStyle(viewModel.isVoiceAnnouncementEnabled ? Color.blue : Color.secondary)
                 }
                 .accessibilityLabel(viewModel.isVoiceAnnouncementEnabled ? String(localized: "音声読み上げオン") : String(localized: "音声読み上げオフ"))
+
+                Button {
+                    showUpgradeSheet = true
+                } label: {
+                    Image(systemName: upgradeStore.hasActiveEventPerks ? "crown.fill" : "crown")
+                        .foregroundStyle(upgradeStore.hasActiveEventPerks ? Color.orange : Color.secondary)
+                }
+                .accessibilityLabel(String(localized: "プロ機能・イベント設定"))
 
                 Button {
                     showBigScreenMode = true
@@ -170,6 +187,10 @@ struct HostScreenView: View {
         // 印刷用ビンゴカードPDF作成シート
         .sheet(isPresented: $showPrintCardSheet) {
             HostPrintCardSheetView()
+        }
+        // プロ機能・イベント演出設定シート
+        .sheet(isPresented: $showUpgradeSheet) {
+            HostUpgradeSheetView(canOfferRewardedTrial: viewModel.drawnNumbers.isEmpty)
         }
         // 大画面プロジェクター表示モード（AirPlay / HDMI投影向け）
         .fullScreenCover(isPresented: $showBigScreenMode) {
@@ -330,8 +351,10 @@ struct HostScreenView: View {
                             Button {
                                 inspectingPlayer = item
                             } label: {
-                                let rankPrefix = viewModel.bingoRank(for: item.id).map { String(localized: "\($0)位 ") } ?? ""
-                                Text("🎊 \(rankPrefix)\(item.playerName) (\(item.bingoLineCount)ライン)")
+                                let rank = viewModel.bingoRank(for: item.id)
+                                let rankPrefix = rank.map { String(localized: "\($0)位 ") } ?? ""
+                                let prizeSuffix = rank.flatMap { upgradeStore.prize(forRank: $0) }.map { " 🎁\($0)" } ?? ""
+                                Text("🎊 \(rankPrefix)\(item.playerName) (\(item.bingoLineCount)ライン)\(prizeSuffix)")
                                     .font(.caption.weight(.bold))
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 5)
@@ -705,8 +728,33 @@ struct HostScreenView: View {
             }
             .disabled(viewModel.isSpinning || viewModel.drawnNumbers.isEmpty)
 
-            PartyGoodsBannerCard {
-                showPartyGoodsSheet = true
+            Button {
+                showUpgradeSheet = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "crown.fill")
+                        .foregroundStyle(.orange)
+                    Text(upgradeStore.hasActiveEventPerks ? String(localized: "イベント演出設定（イベント名・テーマ・景品）") : String(localized: "プロ機能・イベント演出（広告非表示・100枚PDF）"))
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(Color.orange.opacity(0.10))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
+            // ゲーム進行中（非投影）は PR カードを下部に表示
+            if !viewModel.drawnNumbers.isEmpty && !AdMobManager.isProjectingOrMirroring() {
+                PartyGoodsBannerCard {
+                    showPartyGoodsSheet = true
+                }
             }
 
             Button {
@@ -996,6 +1044,7 @@ struct HostScreenView: View {
 // MARK: - 大画面プロジェクター／TV投影向けフルスクリーン表示モード
 private struct HostBigScreenView: View {
     @ObservedObject var viewModel: HostViewModel
+    @ObservedObject private var upgradeStore = HostUpgradeStore.shared
     let roomCode: String
     let onClose: () -> Void
 
@@ -1004,10 +1053,12 @@ private struct HostBigScreenView: View {
         let column = currentNumber.map { BingoColumn.column(for: $0) }
         let ballColor = column?.color ?? Color.gray
         let drawnSet = Set(viewModel.drawnNumbers)
+        let theme = upgradeStore.effectiveBigScreenTheme
+        let headerTitle = upgradeStore.effectiveEventTitle ?? String(localized: "ビンゴマスター")
 
         ZStack(alignment: .top) {
             LinearGradient(
-                colors: [Color(red: 0.06, green: 0.09, blue: 0.18), Color.black],
+                colors: theme.backgroundColors,
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -1016,16 +1067,17 @@ private struct HostBigScreenView: View {
             VStack(spacing: 16) {
                 // 上部操作バー
                 HStack {
-                    Text("ビンゴマスター")
+                    Text(headerTitle)
                         .font(.headline.weight(.black))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(.white.opacity(0.95))
+                        .lineLimit(1)
 
                     if !roomCode.isEmpty {
                         Text("コード \(roomCode)")
                             .font(.caption.weight(.black).monospacedDigit())
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
-                            .background(Color.indigo.opacity(0.55))
+                            .background(theme.accentColor.opacity(0.65))
                             .foregroundStyle(.white)
                             .clipShape(Capsule())
                     }
@@ -1325,11 +1377,14 @@ private struct HostInviteQRSheetView: View {
 // MARK: - 印刷用ビンゴカード PDF 作成シート（アプリ未導入・Android参加者向け）
 private struct HostPrintCardSheetView: View {
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var upgradeStore = HostUpgradeStore.shared
     @State private var selectedCardCount: Int = 10
     @State private var generatedPDFURL: URL?
     @State private var isGenerating: Bool = false
 
-    private let countOptions = [4, 10, 20, 30, 50]
+    private var countOptions: [Int] {
+        upgradeStore.hasActiveEventPerks ? [4, 10, 20, 30, 50, 100] : [4, 10, 20, 30, 50]
+    }
 
     var body: some View {
         NavigationStack {
@@ -1390,8 +1445,14 @@ private struct HostPrintCardSheetView: View {
                     Button {
                         isGenerating = true
                         let count = selectedCardCount
+                        let customTitle = upgradeStore.effectiveEventTitle
+                        let showsFooter = !(upgradeStore.hasActiveEventPerks && upgradeStore.hidePDFFooterBranding)
                         Task.detached(priority: .userInitiated) {
-                            let url = BingoCardPDFGenerator.writeTemporaryPDF(cardCount: count)
+                            let url = BingoCardPDFGenerator.writeTemporaryPDF(
+                                cardCount: count,
+                                eventTitle: customTitle,
+                                showsAppFooter: showsFooter
+                            )
                             await MainActor.run {
                                 if count == selectedCardCount {
                                     generatedPDFURL = url

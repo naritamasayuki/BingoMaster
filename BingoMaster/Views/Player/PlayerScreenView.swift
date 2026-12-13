@@ -157,9 +157,13 @@ struct PlayerScreenView: View {
         .alert("ゲームがリセットされました", isPresented: $viewModel.showHostResetNoticeAlert) {
             Button("OK", role: .cancel) {
                 viewModel.requestReviewIfBingoAchievedInLastGame()
+                BetweenGamesInterstitial.shared.showIfAppropriate(
+                    previousGameDrawCount: viewModel.previousGameDrawCount,
+                    currentDrawCount: viewModel.drawnNumbers.count
+                )
             }
         } message: {
-            Text("司会者がゲームをリセットしたため、これまでのカード履歴を自動保存し、新しいビンゴカードが配られました。次回はあなたが司会者として進行してみるのもおすすめです！")
+            Text("司会者がゲームをリセットしたため、これまでのカード履歴を自動保存し、新しいビンゴカードが配られました。次回はあなたが司会者として進行してみるのもおすすめです！（※次のゲームの準備ができるまで広告が表示されることがあります）")
         }
         .sheet(isPresented: $showPastHistorySheet) {
             playerPastHistorySheetView

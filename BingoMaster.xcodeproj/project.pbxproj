@@ -24,6 +24,8 @@
 		A10000150000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000150000000000000001 /* Assets.xcassets */; };
 		A10000160000000000000001 /* AdBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000160000000000000001 /* AdBannerView.swift */; };
 		A10000170000000000000001 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000170000000000000001 /* AppConfig.swift */; };
+		A10000280000000000000001 /* HostUpgradeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000280000000000000001 /* HostUpgradeStore.swift */; };
+		A10000290000000000000001 /* HostUpgradeSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000290000000000000001 /* HostUpgradeSheetView.swift */; };
 		A10000180000000000000001 /* BingoLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000180000000000000001 /* BingoLogger.swift */; };
 		A10000190000000000000001 /* BingoMasterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000190000000000000001 /* BingoMasterTests.swift */; };
 		A10000200000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A20000200000000000000001 /* PrivacyInfo.xcprivacy */; };
@@ -67,6 +69,8 @@
 		A20000150000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A20000160000000000000001 /* AdBannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdBannerView.swift; sourceTree = "<group>"; };
 		A20000170000000000000001 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
+		A20000280000000000000001 /* HostUpgradeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostUpgradeStore.swift; sourceTree = "<group>"; };
+		A20000290000000000000001 /* HostUpgradeSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostUpgradeSheetView.swift; sourceTree = "<group>"; };
 		A20000180000000000000001 /* BingoLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BingoLogger.swift; sourceTree = "<group>"; };
 		A20000190000000000000001 /* BingoMasterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BingoMasterTests.swift; sourceTree = "<group>"; };
 		A20000200000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -136,6 +140,7 @@
 			isa = PBXGroup;
 			children = (
 				A20000170000000000000001 /* AppConfig.swift */,
+				A20000280000000000000001 /* HostUpgradeStore.swift */,
 				A20000240000000000000001 /* AmazonAffiliateHelper.swift */,
 				A20000180000000000000001 /* BingoLogger.swift */,
 				A20000050000000000000001 /* MultipeerSyncManager.swift */,
@@ -164,6 +169,7 @@
 			isa = PBXGroup;
 			children = (
 				A20000110000000000000001 /* HostScreenView.swift */,
+				A20000290000000000000001 /* HostUpgradeSheetView.swift */,
 				A20000120000000000000001 /* HostViewModel.swift */,
 			);
 			path = Host;
@@ -296,6 +302,8 @@
 				A10000030000000000000001 /* BingoCardCell.swift in Sources */,
 				A10000040000000000000001 /* SyncPayload.swift in Sources */,
 				A10000170000000000000001 /* AppConfig.swift in Sources */,
+				A10000280000000000000001 /* HostUpgradeStore.swift in Sources */,
+				A10000290000000000000001 /* HostUpgradeSheetView.swift in Sources */,
 				A10000180000000000000001 /* BingoLogger.swift in Sources */,
 				A10000050000000000000001 /* MultipeerSyncManager.swift in Sources */,
 				A10000060000000000000001 /* BingoLogic.swift in Sources */,
@@ -389,7 +397,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5.0;
+				MARKETING_VERSION = 1.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.naritamasayuki.bingomaster;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -414,7 +422,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5.0;
+				MARKETING_VERSION = 1.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.naritamasayuki.bingomaster;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -434,7 +442,7 @@
 				DEVELOPMENT_TEAM = 4KR684T6KV;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				MARKETING_VERSION = 1.5.0;
+				MARKETING_VERSION = 1.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.naritamasayuki.bingomasterTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -453,7 +461,7 @@
 				DEVELOPMENT_TEAM = 4KR684T6KV;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				MARKETING_VERSION = 1.5.0;
+				MARKETING_VERSION = 1.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.naritamasayuki.bingomasterTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

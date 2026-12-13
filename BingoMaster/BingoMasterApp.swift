@@ -20,6 +20,9 @@ struct BingoMasterApp: App {
                 .onAppear {
                     UIApplication.shared.isIdleTimerDisabled = true
                 }
+                .task {
+                    await HostUpgradeStore.shared.load()
+                }
         }
         .onChange(of: scenePhase) { newPhase in
             if newPhase == .active {

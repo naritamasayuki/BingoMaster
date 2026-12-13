@@ -68,6 +68,42 @@ enum AmazonAffiliateHelper {
         ]
     }
 
+    /// 季節（忘年会・新年会・歓送迎会など）に合わせて最も需要の高いカテゴリを先頭に並べ替えて返す
+    static func seasonalSortedItems(
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> [AmazonAffiliateItem] {
+        let month = calendar.component(.month, from: now)
+        let leadID: String
+        switch month {
+        case 11, 12, 1:
+            leadID = "prizes"
+        case 2, 3, 4:
+            leadID = "party-goods"
+        default:
+            leadID = "paper-cards"
+        }
+        let items = recommendedItems
+        return items.filter { $0.id == leadID } + items.filter { $0.id != leadID }
+    }
+
+    /// 季節に合わせた PR カード見出しを返す
+    static func seasonalHeadline(
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> String {
+        switch calendar.component(.month, from: now) {
+        case 11, 12:
+            return String(localized: "忘年会のビンゴ景品を探す")
+        case 1:
+            return String(localized: "新年会のビンゴ景品を探す")
+        case 2, 3, 4:
+            return String(localized: "歓送迎会の景品・グッズを探す")
+        default:
+            return String(localized: "ビンゴ景品・パーティーグッズを探す")
+        }
+    }
+
     /// ロケールに応じて日本（amazon.co.jp + アソシエイトタグ）または海外（amazon.com）の安全な検索URLを生成する
     static func makeSearchURL(
         for item: AmazonAffiliateItem,

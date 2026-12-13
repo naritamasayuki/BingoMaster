@@ -32,6 +32,8 @@ final class PlayerViewModel: ObservableObject {
     @Published var playerName: String
     @Published private(set) var latestDrawnNumber: Int?
     @Published private(set) var drawnNumbers: [Int] = []
+    /// 直前のゲームで引かれていた球数（ゲーム区切りインタースティシャル広告の判定用）
+    @Published private(set) var previousGameDrawCount: Int = 0
     @Published private(set) var currentGameSessionID: String?
     @Published private(set) var lockedHostID: String?
     @Published private(set) var pastGameHistory: [PastPlayerGameRecord] = []
@@ -285,6 +287,10 @@ final class PlayerViewModel: ObservableObject {
         latestDrawnNumber = latest ?? validNumbers.last
         storage.savePlayerDrawnNumbers(validNumbers)
 
+        if validNumbers.count == 30 {
+            BetweenGamesInterstitial.shared.preloadIfNeeded()
+        }
+
         syncCardWithDrawnNumbers(validNumbers)
     }
 
@@ -371,6 +377,7 @@ final class PlayerViewModel: ObservableObject {
 
     /// 司会者側でゲームリセットが実行された際の処理（この時のみ新しいカードが配布される＆これまでのカード履歴は自動保存される）
     private func resetCardFromHost(newSessionID: String, shouldNotifyHost: Bool = true) {
+        previousGameDrawCount = drawnNumbers.count
         storage.archivePlayerGameHistory(
             cardCells: cardCells,
             drawnNumbers: drawnNumbers,

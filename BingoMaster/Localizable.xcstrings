@@ -7780,6 +7780,1271 @@
           }
         }
       }
+    },
+    "忘年会のビンゴ景品を探す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find Year-End Party Bingo Prizes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找忘年会宾果奖品"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尋找尾牙賓果獎品"
+          }
+        }
+      }
+    },
+    "新年会のビンゴ景品を探す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find New Year Party Bingo Prizes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找新年会宾果奖品"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尋找春酒賓果獎品"
+          }
+        }
+      }
+    },
+    "歓送迎会の景品・グッズを探す": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find Welcome/Farewell Party Prizes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找欢送迎会奖品与用品"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尋找迎新送舊派對獎品與用品"
+          }
+        }
+      }
+    },
+    "クラシック（ネイビー）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classic (Navy)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "经典（深蓝）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "經典（深藍）"
+          }
+        }
+      }
+    },
+    "忘年会ゴールド": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Year-End Gold"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忘年会金色"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尾牙金色"
+          }
+        }
+      }
+    },
+    "クリスマス": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Christmas"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圣诞节"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聖誕節"
+          }
+        }
+      }
+    },
+    "新年会（紅白）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Year (Red & White)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新年会（红白）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新年會（紅白）"
+          }
+        }
+      }
+    },
+    "ウェディング": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wedding"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "婚礼"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "婚禮"
+          }
+        }
+      }
+    },
+    "プロ機能・イベント設定": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro & Event Settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专业版与活动设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "專業版與活動設定"
+          }
+        }
+      }
+    },
+    "ビンゴマスター プロ 有効": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bingo Master Pro Active"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "宾果大师专业版已启用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "賓果大師專業版已啟用"
+          }
+        }
+      }
+    },
+    "この端末の広告非表示・全イベント演出機能が永続でご利用いただけます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ads are permanently hidden on this device, and all host event features are unlocked."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本设备广告已永久隐藏，所有主持人活动功能均已解锁。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本裝置廣告已永久隱藏，所有主持人活動功能均已解鎖。"
+          }
+        }
+      }
+    },
+    "イベントパス（72時間）有効中": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "72-Hour Event Pass Active"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "72小时活动通行证生效中"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "72小時活動通行證生效中"
+          }
+        }
+      }
+    },
+    "イベント演出 体験中（12時間）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12-Hour Event Perks Trial Active"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12小时活动特效体验中"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12小時活動特效體驗中"
+          }
+        }
+      }
+    },
+    "無料プランでご利用中": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Using Free Plan"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在使用免费版"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在使用免費版"
+          }
+        }
+      }
+    },
+    "抽選・音声読み上げ・P2P同期・大画面表示・PDF 50枚まではすべて無料です。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drawing, voice announcements, P2P sync, big screen mode, and up to 50 PDF cards are all free."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽号、语音播报、P2P同步、大屏显示以及最多50张PDF卡片均免费。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽號、語音播報、P2P同步、大螢幕顯示以及最多50張PDF卡片皆免費。"
+          }
+        }
+      }
+    },
+    "司会者イベント演出設定": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host Event Customization"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持人活动定制"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持人活動客製化"
+          }
+        }
+      }
+    },
+    "イベント名（大画面ヘッダー＆印刷PDFに印字）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event Name (Shown on Big Screen & PDF)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动名称（显示于大屏和打印PDF）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活動名稱（顯示於大螢幕與列印PDF）"
+          }
+        }
+      }
+    },
+    "例: ○○株式会社 2026 忘年会": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Acme Corp 2026 Party"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例：XX公司 2026 年会"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例：XX公司 2026 尾牙"
+          }
+        }
+      }
+    },
+    "大画面プロジェクター配色テーマ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Big Screen Color Theme"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大屏投影配色主题"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大螢幕投影配色主題"
+          }
+        }
+      }
+    },
+    "先着ビンゴ景品リスト（1行につき1位から順に割当）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bingo Prize List (1 per line, 1st place onward)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "宾果奖品列表（每行一项，按名次分配）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "賓果獎品清單（每行一項，依名次分配）"
+          }
+        }
+      }
+    },
+    "例: 1行目に「和牛カタログギフト」、2行目に「ワイヤレスイヤホン」と入力すると、ビンゴ先着順位の横に表示されます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each line is assigned to 1st, 2nd, 3rd place bingo winners and displayed beside their rank."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每行奖品将按第1名、第2名顺序显示在宾果获奖者旁。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每行獎品將依第1名、第2名順序顯示於賓果得獎者旁。"
+          }
+        }
+      }
+    },
+    "印刷PDFフッターのアプリ案内を非表示にする": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide App Promo Footer on Printed PDF"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏打印PDF底部的App推广信息"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏列印PDF底部的App推廣資訊"
+          }
+        }
+      }
+    },
+    "上記カスタマイズと印刷PDF 100枚作成は、プロ購入・72時間イベントパス・または動画広告での12時間体験で解放されます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock customization and 100-card PDF printing with Pro, 72-Hour Event Pass, or a 12-hour video ad trial."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过专业版、72小时活动通行证或观看视频广告体验12小时，即可解锁以上定制与100张PDF打印。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "透過專業版、72小時活動通行證或觀看影片廣告體驗12小時，即可解鎖以上客製化與100張PDF列印。"
+          }
+        }
+      }
+    },
+    "司会者向けアップグレード": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host Upgrades"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持人升级方案"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持人升級方案"
+          }
+        }
+      }
+    },
+    "プラン情報を読み込み中...": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading plans..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载方案..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在載入方案..."
+          }
+        }
+      }
+    },
+    "おすすめ・買い切り": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended • One-Time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐・买断制"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推薦・買斷制"
+          }
+        }
+      }
+    },
+    "ビンゴマスター プロ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bingo Master Pro"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "宾果大师 专业版"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "賓果大師 專業版"
+          }
+        }
+      }
+    },
+    "この端末の広告を永続非表示＋イベント名・テーマ・景品リスト・100枚PDF作成をすべて解放": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permanently hide ads on this device and unlock custom event titles, themes, prizes, and 100-card PDFs."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "永久隐藏本设备广告，并解锁自定义活动名、主题、奖品列表与100张PDF打印。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "永久隱藏本裝置廣告，並解鎖自訂活動名稱、主題、獎品清單與100張PDF列印。"
+          }
+        }
+      }
+    },
+    "準備中": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "准备中"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備中"
+          }
+        }
+      }
+    },
+    "72時間・自動更新なし": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "72 Hours • Non-Renewing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "72小时・不自动续费"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "72小時・不自動續訂"
+          }
+        }
+      }
+    },
+    "イベントパス（72時間）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "72-Hour Event Pass"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动通行证（72小时）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活動通行證（72小時）"
+          }
+        }
+      }
+    },
+    "今回のイベントだけ使いたい幹事向け。購入から72時間、プロと同じ全機能が使えます（自動更新されません）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ideal for a single event. Enjoy all Pro features for 72 hours (does not auto-renew)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适合单次活动使用。购买后72小时内畅享全部专业版功能（不会自动续费）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "適合單次活動使用。購買後72小時內暢享全部專業版功能（不會自動續訂）。"
+          }
+        }
+      }
+    },
+    "ストア反映準備中": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coming Soon"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商店准备中"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商店準備中"
+          }
+        }
+      }
+    },
+    "まずは1回試してみる": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Once Free"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先体验一次"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先體驗一次"
+          }
+        }
+      }
+    },
+    "動画広告を見て12時間だけ無料体験": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch Ad for 12-Hour Free Trial"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "观看视频广告免费体验12小时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "觀看影片廣告免費體驗12小時"
+          }
+        }
+      }
+    },
+    "短い動画広告を1本視聴すると、12時間だけ「イベント名印字・大画面テーマ・景品リスト・100枚PDF作成」をご利用いただけます（オンラインの準備時にご利用ください）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch a short video ad to unlock event titles, big screen themes, prize list, and 100-card PDFs for 12 hours."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "观看一段短视频广告即可在12小时内免费使用活动名称、大屏主题、奖品列表及100张PDF功能。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "觀看一段短影片廣告即可於12小時內免費使用活動名稱、大螢幕主題、獎品清單與100張PDF功能。"
+          }
+        }
+      }
+    },
+    "動画広告を見て12時間解放する": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch Video Ad (Unlock 12h)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "观看视频广告（解锁12小时）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "觀看影片廣告（解鎖12小時）"
+          }
+        }
+      }
+    },
+    "動画広告を準備中...": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading Video Ad..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载视频广告..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在載入影片廣告..."
+          }
+        }
+      }
+    },
+    "購入の復元・ご注意": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore & Notes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复购买与须知"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回復購買與注意事項"
+          }
+        }
+      }
+    },
+    "以前の購入を復元する": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore Purchases"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复以往购买"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回復先前購買"
+          }
+        }
+      }
+    },
+    "・購入は Apple Account に請求されます。「ビンゴマスター プロ」は1回限りの買い切り、「イベントパス（72時間）」は購入から72時間有効な非更新型パスで、自動更新はされません。\n・広告非表示はこの端末（購入者ご本人の端末）のみ対象です。参加者の端末には引き続き広告が表示されます。\n・既存の無料機能（抽選・音声読み上げ・P2P同期・大画面表示・PDF 50枚作成）は購入しなくても引き続き無料でご利用いただけます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• Payment is charged to your Apple Account. Bingo Master Pro is a one-time purchase; 72-Hour Event Pass is valid for 72 hours and does not auto-renew.\n• Ad removal applies only to this device. Player devices will continue to see ads.\n• Core features (drawing, voice, P2P sync, big screen, and up to 50 PDF cards) remain free."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "・费用将从您的 Apple 账户扣除。「宾果大师专业版」为一次性买断，「活动通行证（72小时）」有效期72小时，不会自动续费。\n・去广告仅对本设备有效，参与者设备仍会显示广告。\n・现有免费功能（抽号、语音、P2P同步、大屏、50张PDF）无需购买仍可免费使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "・費用將從您的 Apple 帳號扣款。「賓果大師專業版」為一次性買斷，「活動通行證（72小時）」有效期限為72小時，不會自動續訂。\n・去廣告僅適用於本裝置，參與者裝置仍會顯示廣告。\n・現有免費功能（抽號、語音、P2P同步、大螢幕、50張PDF）無需購買仍可免費使用。"
+          }
+        }
+      }
+    },
+    "イベント演出設定（イベント名・テーマ・景品）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event Customization (Title, Theme & Prizes)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动定制设置（名称・主题・奖品）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活動客製化設定（名稱・主題・獎品）"
+          }
+        }
+      }
+    },
+    "プロ機能・イベント演出（広告非表示・100枚PDF）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro & Event Perks (No Ads & 100-Card PDF)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专业版与活动特效（去广告・100张PDF）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "專業版與活動特效（去廣告・100張PDF）"
+          }
+        }
+      }
+    },
+    "購入が完了しました！ありがとうございます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchase complete! Thank you."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "购买完成！感谢您的支持。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "購買完成！感謝您的支持。"
+          }
+        }
+      }
+    },
+    "購入の検証に失敗しました。しばらくしてから再度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not verify purchase. Please try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "购买验证失败，请稍后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "購買驗證失敗，請稍後再試。"
+          }
+        }
+      }
+    },
+    "購入が承認待ちです。承認後に自動で反映されます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchase is pending approval."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "购买正在等待批准，批准后将自动生效。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "購買正在等待核准，核准後將自動生效。"
+          }
+        }
+      }
+    },
+    "購入処理に失敗しました。通信状況をご確認のうえ再度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchase failed. Please check your connection and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "购买失败，请检查网络后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "購買失敗，請檢查網路後重試。"
+          }
+        }
+      }
+    },
+    "購入履歴を復元しました。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchases restored."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已恢复购买记录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已回復購買紀錄。"
+          }
+        }
+      }
+    },
+    "復元可能な有効な購入が見つかりませんでした。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No active purchases found to restore."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到可恢复的有效购买记录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到可回復的有效購買紀錄。"
+          }
+        }
+      }
+    },
+    "購入の復元に失敗しました。しばらくしてから再度お試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to restore purchases. Please try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复购买失败，请稍后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回復購買失敗，請稍後再試。"
+          }
+        }
+      }
+    },
+    "外部スクリーン投影中は動画広告を表示できません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video ads cannot be shown while projecting to an external screen."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外接屏幕投影期间无法播放视频广告。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外接螢幕投影期間無法播放影片廣告。"
+          }
+        }
+      }
+    },
+    "現在表示できる動画広告がありません。通信状況をご確認のうえ、しばらくしてからお試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No video ad is currently available. Please check your connection and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前暂无可播放的视频广告，请检查网络后稍后再试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前暫無可播放的影片廣告，請檢查網路後稍後再試。"
+          }
+        }
+      }
+    },
+    "イベント演出機能（12時間）を解放しました！": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event perks unlocked for 12 hours!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已解锁12小时活动定制功能！"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已解鎖12小時活動客製化功能！"
+          }
+        }
+      }
+    },
+    "現在この環境では動画広告を利用できません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video ads are not available in this environment."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前环境无法使用视频广告。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前環境無法使用影片廣告。"
+          }
+        }
+      }
+    },
+    "司会者がゲームをリセットしたため、これまでのカード履歴を自動保存し、新しいビンゴカードが配られました。次回はあなたが司会者として進行してみるのもおすすめです！（※次のゲームの準備ができるまで広告が表示されることがあります）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The host reset the game. Your previous card was saved and a new bingo card has been dealt. Try hosting your next event! (An ad may appear before the next game starts.)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持人已重置游戏。上一局记录已自动保存，并为您发放了新宾果卡。下次也推荐您担任主持人！（※下一局准备前可能会显示广告）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持人已重設遊戲。上一局紀錄已自動儲存，並為您發放了新賓果卡。下次也推薦您擔任主持人！（※下一局準備前可能會顯示廣告）"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

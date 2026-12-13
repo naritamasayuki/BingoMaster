@@ -841,4 +841,97 @@ final class BingoMasterTests: XCTestCase {
         XCTAssertNotEqual(tag1, tagOther)
         XCTAssertEqual(AppConfig.appStoreURL.absoluteString, "https://apps.apple.com/app/id6837661914")
     }
+
+    @MainActor
+    func testHostUpgradeStoreEntitlementsTemporaryPerkAndPrizes() {
+        let suiteName = "BingoMasterTests.HostUpgradeStore.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = HostUpgradeStore(defaults: defaults, startListening: false)
+        let baseDate = Date(timeIntervalSince1970: 1_765_500_000)
+
+        XCTAssertFalse(store.isAdFree(at: baseDate))
+        XCTAssertFalse(store.hasActiveEventPerks(at: baseDate))
+
+        // リワード広告による12時間体験：広告非表示は false のまま、イベント演出のみ有効
+        store.grantTemporaryEventPerk(hours: 12, now: baseDate)
+        XCTAssertFalse(store.isAdFree(at: baseDate.addingTimeInterval(3600)))
+        XCTAssertTrue(store.hasActiveEventPerks(at: baseDate.addingTimeInterval(3600)))
+        XCTAssertFalse(store.hasActiveEventPerks(at: baseDate.addingTimeInterval(13 * 3600)))
+
+        // 72時間イベントパス：有効期限内は広告非表示＋演出有効、期限切れ後は無効
+        store.applyEntitlementStateForTesting(
+            hasPro: false,
+            eventPassExpiresAt: baseDate.addingTimeInterval(HostUpgradeStore.eventPassDuration)
+        )
+        XCTAssertTrue(store.isAdFree(at: baseDate.addingTimeInterval(71 * 3600)))
+        XCTAssertFalse(store.isAdFree(at: baseDate.addingTimeInterval(73 * 3600)))
+
+        // 景品リストのパースと順位割当
+        store.applyEntitlementStateForTesting(hasPro: true, eventPassExpiresAt: nil)
+        store.prizeListText = "和牛ギフト\n\nワイヤレスイヤホン\nカフェチケット"
+        XCTAssertEqual(store.prize(forRank: 1), "和牛ギフト")
+        XCTAssertEqual(store.prize(forRank: 2), "ワイヤレスイヤホン")
+        XCTAssertEqual(store.prize(forRank: 3), "カフェチケット")
+        XCTAssertNil(store.prize(forRank: 4))
+    }
+
+    func testAmazonAffiliateSeasonalSortingAndHeadlines() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 9 * 3600)!
+
+        let decDate = calendar.date(from: DateComponents(year: 2026, month: 12, day: 15))!
+        let janDate = calendar.date(from: DateComponents(year: 2027, month: 1, day: 10))!
+        let marDate = calendar.date(from: DateComponents(year: 2027, month: 3, day: 20))!
+        let augDate = calendar.date(from: DateComponents(year: 2027, month: 8, day: 5))!
+
+        XCTAssertEqual(AmazonAffiliateHelper.seasonalSortedItems(now: decDate, calendar: calendar).first?.id, "prizes")
+        XCTAssertEqual(AmazonAffiliateHelper.seasonalSortedItems(now: janDate, calendar: calendar).first?.id, "prizes")
+        XCTAssertEqual(AmazonAffiliateHelper.seasonalSortedItems(now: marDate, calendar: calendar).first?.id, "party-goods")
+        XCTAssertEqual(AmazonAffiliateHelper.seasonalSortedItems(now: augDate, calendar: calendar).first?.id, "paper-cards")
+
+        XCTAssertFalse(AmazonAffiliateHelper.seasonalHeadline(now: decDate, calendar: calendar).isEmpty)
+        XCTAssertFalse(AmazonAffiliateHelper.seasonalHeadline(now: janDate, calendar: calendar).isEmpty)
+        XCTAssertFalse(AmazonAffiliateHelper.seasonalHeadline(now: marDate, calendar: calendar).isEmpty)
+    }
+
+    func testPDFGeneratorSupportsCustomEventTitleHundredCardsAndFooterToggle() {
+        let data = BingoCardPDFGenerator.generatePDFData(
+            cardCount: 100,
+            eventTitle: "2026 忘年会ビンゴ大会",
+            showsAppFooter: false
+        )
+        XCTAssertGreaterThan(data.count, 5_000)
+        XCTAssertEqual(String(data: data.prefix(5), encoding: .ascii), "%PDF-")
+    }
+
+    @MainActor
+    func testPlayerViewModelTracksPreviousGameDrawCountOnHostReset() {
+        let storage = InMemoryBingoStorage()
+        let sync = MockBingoSyncManager()
+        let playerVM = PlayerViewModel(syncManager: sync, storage: storage, audioPlayer: MockBingoAudioPlayer())
+        let drawn = Array(1...12)
+
+        playerVM.handleReceivedHostPayload(HostToPlayerPayload(
+            action: .drawNumber,
+            hostID: "host-A",
+            gameSessionID: "session-1",
+            latestNumber: 12,
+            drawnNumbers: drawn,
+            lockedPlayerCards: [:]
+        ))
+        XCTAssertEqual(playerVM.drawnNumbers.count, 12)
+
+        playerVM.handleReceivedHostPayload(HostToPlayerPayload(
+            action: .resetGame,
+            hostID: "host-A",
+            gameSessionID: "session-2",
+            latestNumber: nil,
+            drawnNumbers: [],
+            lockedPlayerCards: [:]
+        ))
+        XCTAssertEqual(playerVM.previousGameDrawCount, 12)
+        XCTAssertTrue(playerVM.drawnNumbers.isEmpty)
+    }
 }

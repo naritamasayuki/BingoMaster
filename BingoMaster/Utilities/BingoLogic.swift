@@ -199,8 +199,14 @@ enum BingoCardPDFGenerator {
     private static let a4PageRect = CGRect(x: 0, y: 0, width: 595, height: 842)
 
     /// 指定枚数（1〜100枚）のユニークなビンゴカードを含む A4 PDF データを生成する
-    static func generatePDFData(cardCount: Int) -> Data {
+    static func generatePDFData(
+        cardCount: Int,
+        eventTitle: String? = nil,
+        showsAppFooter: Bool = true
+    ) -> Data {
         let safeCount = max(1, min(100, cardCount))
+        let trimmedTitle = eventTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedTitle = (trimmedTitle?.isEmpty == false) ? trimmedTitle! : "BINGO MASTER"
         var cards: [[BingoCardCell]] = []
         var seenSignatures = Set<[Int]>()
         cards.reserveCapacity(safeCount)
@@ -233,6 +239,8 @@ enum BingoCardPDFGenerator {
                 drawCard(
                     cards[pageStart],
                     serialNumber: pageStart + 1,
+                    titleText: resolvedTitle,
+                    showsAppFooter: showsAppFooter,
                     in: topRect,
                     context: cgContext
                 )
@@ -258,6 +266,8 @@ enum BingoCardPDFGenerator {
                     drawCard(
                         cards[pageStart + 1],
                         serialNumber: pageStart + 2,
+                        titleText: resolvedTitle,
+                        showsAppFooter: showsAppFooter,
                         in: bottomRect,
                         context: cgContext
                     )
@@ -267,9 +277,17 @@ enum BingoCardPDFGenerator {
     }
 
     /// 共有・AirPrint 用に一時ファイルへ PDF を書き出す
-    static func writeTemporaryPDF(cardCount: Int) -> URL? {
+    static func writeTemporaryPDF(
+        cardCount: Int,
+        eventTitle: String? = nil,
+        showsAppFooter: Bool = true
+    ) -> URL? {
         let safeCount = max(1, min(100, cardCount))
-        let data = generatePDFData(cardCount: safeCount)
+        let data = generatePDFData(
+            cardCount: safeCount,
+            eventTitle: eventTitle,
+            showsAppFooter: showsAppFooter
+        )
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("BingoMaster_Cards_\(safeCount).pdf")
         do {
@@ -288,6 +306,8 @@ enum BingoCardPDFGenerator {
     private static func drawCard(
         _ cells: [BingoCardCell],
         serialNumber: Int,
+        titleText: String,
+        showsAppFooter: Bool,
         in rect: CGRect,
         context: CGContext
     ) {
@@ -300,14 +320,14 @@ enum BingoCardPDFGenerator {
         borderPath.stroke()
 
         // タイトル＆通し番号
-        let titleRect = CGRect(x: rect.minX + 16, y: rect.minY + 10, width: rect.width - 32, height: 22)
-        let titleText = "BINGO MASTER"
+        let titleRect = CGRect(x: rect.minX + 16, y: rect.minY + 10, width: rect.width - 100, height: 22)
         let titleAttrs: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: 15, weight: .black),
+            .font: UIFont.systemFont(ofSize: 14, weight: .black),
             .foregroundColor: UIColor.label
         ]
         titleText.draw(in: titleRect, withAttributes: titleAttrs)
 
+        let serialRect = CGRect(x: rect.maxX - 96, y: rect.minY + 10, width: 80, height: 22)
         let serialText = String(format: "No. %03d", serialNumber)
         let serialParagraph = NSMutableParagraphStyle()
         serialParagraph.alignment = .right
@@ -316,11 +336,11 @@ enum BingoCardPDFGenerator {
             .foregroundColor: UIColor.secondaryLabel,
             .paragraphStyle: serialParagraph
         ]
-        serialText.draw(in: titleRect, withAttributes: serialAttrs)
+        serialText.draw(in: serialRect, withAttributes: serialAttrs)
 
         // 5×5 グリッド領域（横幅 cellSize*5 で厳密に中央揃え）
         let gridTop = rect.minY + 36
-        let footerSpace: CGFloat = 34
+        let footerSpace: CGFloat = showsAppFooter ? 34 : 10
         let availableHeight = rect.height - 36 - footerSpace - 8
         let headerHeight: CGFloat = min(38, availableHeight * 0.14)
         let cellSize = min((rect.width - 32) / 5.0, (availableHeight - headerHeight) / 5.0)
@@ -393,20 +413,22 @@ enum BingoCardPDFGenerator {
         }
 
         // フッター（紙カードからアプリへのインストール導線：QRコード＋アプリ検索名）
-        let footerY = rect.maxY - 32
-        if let qrImage = makeAppStoreQRImage() {
-            let qrRect = CGRect(x: rect.minX + 14, y: footerY - 2, width: 26, height: 26)
-            qrImage.draw(in: qrRect)
+        if showsAppFooter {
+            let footerY = rect.maxY - 32
+            if let qrImage = makeAppStoreQRImage() {
+                let qrRect = CGRect(x: rect.minX + 14, y: footerY - 2, width: 26, height: 26)
+                qrImage.draw(in: qrRect)
+            }
+            let footerAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 9, weight: .semibold),
+                .foregroundColor: UIColor.secondaryLabel
+            ]
+            let footerText = "無料iPhoneアプリ「ビンゴマスター」で検索 ｜ 次回の幹事もスマホ1台で簡単進行"
+            footerText.draw(
+                in: CGRect(x: rect.minX + 46, y: footerY + 5, width: rect.width - 60, height: 18),
+                withAttributes: footerAttrs
+            )
         }
-        let footerAttrs: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: 9, weight: .semibold),
-            .foregroundColor: UIColor.secondaryLabel
-        ]
-        let footerText = "無料iPhoneアプリ「ビンゴマスター」で検索 ｜ 次回の幹事もスマホ1台で簡単進行"
-        footerText.draw(
-            in: CGRect(x: rect.minX + 46, y: footerY + 5, width: rect.width - 60, height: 18),
-            withAttributes: footerAttrs
-        )
     }
 
     private static func makeAppStoreQRImage() -> UIImage? {

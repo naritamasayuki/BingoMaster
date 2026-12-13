@@ -30,7 +30,7 @@ struct PartyGoodsBannerCard: View {
                             .foregroundStyle(.orange)
                             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
 
-                        Text("ビンゴ景品・パーティーグッズを探す")
+                        Text(AmazonAffiliateHelper.seasonalHeadline())
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
@@ -66,7 +66,7 @@ struct PartyGoodsSheetView: View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(AmazonAffiliateHelper.recommendedItems) { item in
+                    ForEach(AmazonAffiliateHelper.seasonalSortedItems()) { item in
                         Button {
                             if let url = AmazonAffiliateHelper.makeSearchURL(for: item) {
                                 openURL(url)

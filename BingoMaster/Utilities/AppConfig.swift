@@ -25,6 +25,22 @@ enum AppConfig {
         )
     }
 
+    /// Google AdMob ゲーム区切りインタースティシャル広告ユニットID（参加者端末向け・未設定時は nil）
+    static var adMobInterstitialUnitID: String? {
+        resolvedSecret(
+            envKey: "ADMOB_INTERSTITIAL_UNIT_ID",
+            plistKey: "AdMobBetweenGamesUnitID"
+        )
+    }
+
+    /// Google AdMob リワード広告ユニットID（司会者イベント演出1回体験向け・未設定時は nil）
+    static var adMobRewardedUnitID: String? {
+        resolvedSecret(
+            envKey: "ADMOB_REWARDED_UNIT_ID",
+            plistKey: "AdMobEventPerkRewardedUnitID"
+        )
+    }
+
     /// 本番用 AdMob ID が両方とも有効に設定されているか判定
     static var isAdMobConfigured: Bool {
         adMobAppID != nil && adMobBannerUnitID != nil

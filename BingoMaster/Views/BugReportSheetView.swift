@@ -67,6 +67,93 @@ enum BugReportBuilder {
         return ""
     }
 
+    /// FormSubmit 匿名送信用の宛先識別子（Info.plist の BugReportFormSubmitEndpoint 優先、未設定時は supportEmail）
+    static var formSubmitEndpoint: String {
+        if let customEndpoint = Bundle.main.object(forInfoDictionaryKey: "BugReportFormSubmitEndpoint") as? String {
+            let trimmed = customEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                return trimmed
+            }
+        }
+        return supportEmail
+    }
+
+    /// FormSubmit AJAX API エンドポイント URL を生成する
+    static func makeFormSubmitURL(endpoint: String = formSubmitEndpoint) -> URL? {
+        let trimmed = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+            return nil
+        }
+        return URL(string: "https://formsubmit.co/ajax/\(encoded)")
+    }
+
+    /// FormSubmit 送信用の JSON ペイロードを生成する
+    static func makeFormSubmitPayload(category: BugReportCategory, reportBody: String) -> Data? {
+        let payload: [String: String] = [
+            "_subject": "【ビンゴマスター】\(category.localizedTitle)",
+            "_template": "table",
+            "_captcha": "false",
+            "category": category.localizedTitle,
+            "message": reportBody
+        ]
+        return try? JSONSerialization.data(withJSONObject: payload, options: [])
+    }
+
+    /// FormSubmit を経由して匿名で要望・バグ報告を送信する
+    static func submitAnonymously(
+        category: BugReportCategory,
+        reportBody: String,
+        session: URLSession = .shared
+    ) async throws {
+        guard let url = makeFormSubmitURL(),
+              let payloadData = makeFormSubmitPayload(category: category, reportBody: reportBody) else {
+            throw NSError(
+                domain: "BingoMaster.BugReport",
+                code: -1,
+                userInfo: [NSLocalizedDescriptionKey: String(localized: "送信先URLの生成に失敗しました。")]
+            )
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 15
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("https://naritamasayuki.github.io", forHTTPHeaderField: "Origin")
+        request.setValue("https://naritamasayuki.github.io/BingoMaster/", forHTTPHeaderField: "Referer")
+        request.httpBody = payloadData
+
+        let (data, response) = try await session.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw NSError(
+                domain: "BingoMaster.BugReport",
+                code: -2,
+                userInfo: [NSLocalizedDescriptionKey: String(localized: "サーバーからの応答が不正です。")]
+            )
+        }
+        guard (200...299).contains(httpResponse.statusCode) else {
+            throw NSError(
+                domain: "BingoMaster.BugReport",
+                code: httpResponse.statusCode,
+                userInfo: [NSLocalizedDescriptionKey: String(localized: "送信に失敗しました（HTTP \(httpResponse.statusCode)）。")]
+            )
+        }
+
+        if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let successValue = json["success"] {
+            let isSuccess = (successValue as? Bool) == true || (successValue as? String)?.lowercased() == "true"
+            if !isSuccess {
+                let serverMessage = (json["message"] as? String) ?? String(localized: "送信を受理できませんでした。")
+                throw NSError(
+                    domain: "BingoMaster.BugReport",
+                    code: -3,
+                    userInfo: [NSLocalizedDescriptionKey: serverMessage]
+                )
+            }
+        }
+    }
+
     /// 診断情報付きのバグ報告テキストを生成する
     static func buildReportBody(
         category: BugReportCategory,
@@ -172,6 +259,9 @@ struct BugReportSheetView: View {
 
     @State private var selectedCategory: BugReportCategory = .bug
     @State private var descriptionText: String = ""
+    @State private var isSubmittingAnonymously: Bool = false
+    @State private var showAnonymousSubmitSuccessAlert: Bool = false
+    @State private var anonymousSubmitErrorMessage: String?
     @State private var showCopiedAlert: Bool = false
     @State private var showMailFallbackAlert: Bool = false
     @State private var activeWebFormURL: URL?
@@ -237,8 +327,35 @@ struct BugReportSheetView: View {
                     .foregroundStyle(.secondary)
                 }
 
-                Section("4. 送信・共有方法を選択") {
-                    // 最優先: ログイン不要のWebフォーム（アプリ内ブラウザで開く）
+                Section {
+                    // 最優先: アプリ内から完全匿名で直接送信（FormSubmit）
+                    Button {
+                        submitReportAnonymously()
+                    } label: {
+                        HStack(spacing: 10) {
+                            if isSubmittingAnonymously {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "paperplane.fill")
+                                    .foregroundStyle(.white)
+                                    .frame(width: 28, height: 28)
+                                    .background(Color.blue)
+                                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(isSubmittingAnonymously ? String(localized: "匿名で送信中...") : String(localized: "匿名でそのまま送信する（登録不要）"))
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(.primary)
+                                Text("メールアプリ不要・あなたのメールアドレスは送信されません")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    .disabled(isSubmittingAnonymously)
+
+                    // Webフォーム（アプリ内ブラウザで開く）
                     Button {
                         UIPasteboard.general.string = generatedReport
                         if let formURL = BugReportBuilder.makeWebFormURL(
@@ -250,7 +367,7 @@ struct BugReportSheetView: View {
                         }
                     } label: {
                         Label("簡単Webフォームで送る（ログイン不要）", systemImage: "safari.fill")
-                            .font(.subheadline.weight(.bold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.blue)
                     }
 
@@ -302,6 +419,11 @@ struct BugReportSheetView: View {
                         Label("報告テキストをコピーする", systemImage: "doc.on.doc.fill")
                             .font(.subheadline.weight(.semibold))
                     }
+                } header: {
+                    Text("4. 送信・共有方法を選択")
+                } footer: {
+                    Text("※匿名送信ではお名前・メールアドレス等は一切送信されません。返信が必要な場合は内容欄にご連絡先をご記入ください。")
+                        .font(.caption2)
                 }
             }
             .navigationTitle("不具合・ご要望の報告")
@@ -329,6 +451,26 @@ struct BugReportSheetView: View {
                     descriptionText = savedDraft
                 }
             }
+            .alert("送信完了", isPresented: $showAnonymousSubmitSuccessAlert) {
+                Button("OK", role: .cancel) {
+                    dismiss()
+                }
+            } message: {
+                Text("ご要望・不具合報告を匿名で開発元へ送信しました。ご協力ありがとうございます！")
+            }
+            .alert(
+                "送信できませんでした",
+                isPresented: Binding(
+                    get: { anonymousSubmitErrorMessage != nil },
+                    set: { if !$0 { anonymousSubmitErrorMessage = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {
+                    anonymousSubmitErrorMessage = nil
+                }
+            } message: {
+                Text("\(anonymousSubmitErrorMessage ?? "")\n\n入力内容は下書き保存されています。オフライン環境の場合は、通信回復後に再送信するか「コピー」「メールアプリ」をご利用ください。")
+            }
             .alert("コピーしました", isPresented: $showCopiedAlert) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -348,6 +490,32 @@ struct BugReportSheetView: View {
                 if let url = activeWebFormURL {
                     SafariWebView(url: url)
                         .ignoresSafeArea()
+                }
+            }
+        }
+    }
+
+    private func submitReportAnonymously() {
+        guard !isSubmittingAnonymously else { return }
+        isSubmittingAnonymously = true
+        let category = selectedCategory
+        let bodyText = generatedReport
+
+        Task {
+            do {
+                try await BugReportBuilder.submitAnonymously(category: category, reportBody: bodyText)
+                await MainActor.run {
+                    isSubmittingAnonymously = false
+                    descriptionText = ""
+                    UserDefaults.standard.removeObject(forKey: Self.draftStorageKey)
+                    showAnonymousSubmitSuccessAlert = true
+                    BingoLogger.logInfo(BingoLogger.game, message: "匿名フィードバック送信に成功しました")
+                }
+            } catch {
+                BingoLogger.logError(BingoLogger.game, context: "匿名フィードバック送信に失敗しました", error: error)
+                await MainActor.run {
+                    isSubmittingAnonymously = false
+                    anonymousSubmitErrorMessage = error.localizedDescription
                 }
             }
         }

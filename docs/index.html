@@ -275,7 +275,8 @@
       </div>
 
       <div class="btn-row">
-        <button type="button" class="btn-primary" id="fb-mail-btn" onclick="submitViaEmail()">メールで送信する</button>
+        <button type="button" class="btn-primary" id="fb-anon-btn" onclick="submitAnonymously()">匿名で送信する（登録不要）</button>
+        <button type="button" class="btn-secondary" id="fb-mail-btn" onclick="submitViaEmail()">メールで送信する</button>
         <button type="button" class="btn-secondary" id="fb-submit-btn" onclick="submitFeedback()">GitHubで報告する</button>
         <button type="button" class="btn-secondary" id="fb-copy-btn" onclick="copyFeedback()">内容をコピーする</button>
       </div>
@@ -291,6 +292,7 @@
     // Google フォーム作成後、ここにフォームの公開URLを設定すると自動的にGoogleフォームへ送信できます
     const GOOGLE_FORM_URL = "";
     const SUPPORT_EMAIL = "doronko.narunaru@gmail.com";
+    const FORMSUBMIT_ENDPOINT = "https://formsubmit.co/ajax/1c4b408efd91d99ee06dc7dce2764b4a";
 
     const feedbackI18n = {
       ja: {
@@ -300,6 +302,11 @@
         cats: ["新機能のご要望・改善アイデア", "不具合・バグの報告", "P2P通信・接続のトラブル", "その他のお問い合わせ"],
         detailsLabel: "内容・詳細",
         placeholder: "例：〇〇機能を追加してほしい、〇〇の画面でボタンが反応しなかった 等",
+        anonBtn: "匿名で送信する（登録不要）",
+        sending: "送信中...",
+        sentSuccess: "匿名で送信しました！貴重なご意見をありがとうございます。",
+        sentEmpty: "内容・詳細を入力してから送信してください。",
+        sentError: "送信に失敗しました。時間をおいて再度お試しいただくか、メール/コピーをご利用ください。",
         mailBtn: "メールで送信する",
         submitBtn: "GitHubで報告する",
         copyBtn: "内容をコピーする",
@@ -312,6 +319,11 @@
         cats: ["Feature Request / Improvement", "Bug Report", "P2P Connection Issue", "Other Inquiry"],
         detailsLabel: "Details",
         placeholder: "e.g., Please add a dark theme, or describe steps to reproduce an issue...",
+        anonBtn: "Send Anonymously (No Sign-Up)",
+        sending: "Sending...",
+        sentSuccess: "Sent anonymously! Thank you for your feedback.",
+        sentEmpty: "Please enter your feedback details before sending.",
+        sentError: "Failed to send. Please try again later or use Email / Copy.",
         mailBtn: "Send via Email",
         submitBtn: "Report on GitHub",
         copyBtn: "Copy Feedback Text",
@@ -324,6 +336,11 @@
         cats: ["新功能建议与改进", "问题与漏洞反馈", "P2P连接与同步故障", "其他咨询"],
         detailsLabel: "详细内容",
         placeholder: "例如：希望增加某功能，或描述遇到问题的具体操作步骤...",
+        anonBtn: "匿名发送（无需注册）",
+        sending: "发送中...",
+        sentSuccess: "已匿名发送！感谢您的宝贵意见。",
+        sentEmpty: "请先输入反馈内容后再发送。",
+        sentError: "发送失败，请稍后重试或使用邮件/复制功能。",
         mailBtn: "通过邮件发送",
         submitBtn: "在 GitHub 提交",
         copyBtn: "复制反馈内容",
@@ -336,6 +353,11 @@
         cats: ["新功能建議與改進", "問題與錯誤回報", "P2P連線與同步故障", "其他諮詢"],
         detailsLabel: "詳細內容",
         placeholder: "例如：希望新增某功能，或描述遇到問題的具體操作步驟...",
+        anonBtn: "匿名傳送（無需註冊）",
+        sending: "傳送中...",
+        sentSuccess: "已匿名傳送！感謝您的寶貴意見。",
+        sentEmpty: "請先輸入回報內容後再傳送。",
+        sentError: "傳送失敗，請稍後再試或使用郵件/複製功能。",
         mailBtn: "透過郵件傳送",
         submitBtn: "在 GitHub 回報",
         copyBtn: "複製回報內容",
@@ -356,6 +378,7 @@
       });
       document.getElementById("fb-details-label").textContent = t.detailsLabel;
       document.getElementById("fb-details").placeholder = t.placeholder;
+      document.getElementById("fb-anon-btn").textContent = t.anonBtn;
       document.getElementById("fb-mail-btn").textContent = t.mailBtn;
       document.getElementById("fb-submit-btn").textContent = t.submitBtn;
       document.getElementById("fb-copy-btn").textContent = t.copyBtn;
@@ -381,6 +404,55 @@
       const categoryLabel = select.options[select.selectedIndex].textContent;
       const details = document.getElementById("fb-details").value.trim();
       return `[${categoryLabel}]\n${details}`;
+    }
+
+    async function submitAnonymously() {
+      const t = feedbackI18n[currentLang] || feedbackI18n.en;
+      const statusEl = document.getElementById("fb-status");
+      const detailsEl = document.getElementById("fb-details");
+      const btnEl = document.getElementById("fb-anon-btn");
+      const details = detailsEl.value.trim();
+
+      if (!details) {
+        statusEl.textContent = t.sentEmpty;
+        return;
+      }
+
+      const select = document.getElementById("fb-category");
+      const categoryLabel = select.options[select.selectedIndex].textContent;
+      btnEl.disabled = true;
+      btnEl.textContent = t.sending;
+      statusEl.textContent = "";
+
+      try {
+        const res = await fetch(FORMSUBMIT_ENDPOINT, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+          },
+          body: JSON.stringify({
+            _subject: `【ビンゴマスター】${categoryLabel}`,
+            _template: "table",
+            _captcha: "false",
+            category: categoryLabel,
+            message: details,
+            source: "GitHub Pages Support Form"
+          })
+        });
+        const data = await res.json();
+        if (res.ok && (data.success === true || data.success === "true")) {
+          detailsEl.value = "";
+          statusEl.textContent = t.sentSuccess;
+        } else {
+          statusEl.textContent = t.sentError;
+        }
+      } catch (e) {
+        statusEl.textContent = t.sentError;
+      } finally {
+        btnEl.disabled = false;
+        btnEl.textContent = t.anonBtn;
+      }
     }
 
     function submitViaEmail() {

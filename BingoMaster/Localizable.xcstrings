@@ -9045,6 +9045,282 @@
           }
         }
       }
+    },
+    "送信先URLの生成に失敗しました。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to build submission URL."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法生成提交 URL。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法產生傳送 URL。"
+          }
+        }
+      }
+    },
+    "サーバーからの応答が不正です。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid response from server."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务器响应无效。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "伺服器回應無效。"
+          }
+        }
+      }
+    },
+    "送信に失敗しました（HTTP %lld）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submission failed (HTTP %lld)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送失败（HTTP %lld）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "傳送失敗（HTTP %lld）。"
+          }
+        }
+      }
+    },
+    "送信を受理できませんでした。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submission could not be accepted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能受理本次提交。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法受理本次傳送。"
+          }
+        }
+      }
+    },
+    "匿名で送信中...": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending anonymously..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在匿名发送..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在匿名傳送..."
+          }
+        }
+      }
+    },
+    "匿名でそのまま送信する（登録不要）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send Anonymously (No Sign-Up)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匿名直接发送（无需注册）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匿名直接傳送（無需註冊）"
+          }
+        }
+      }
+    },
+    "メールアプリ不要・あなたのメールアドレスは送信されません": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No email app required • Your email address is never sent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无需邮件应用・不会发送您的邮箱地址"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無需郵件App・不會傳送您的電子郵件"
+          }
+        }
+      }
+    },
+    "※匿名送信ではお名前・メールアドレス等は一切送信されません。返信が必要な場合は内容欄にご連絡先をご記入ください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• No name or email address is sent with anonymous submissions. Include contact info in the details if you need a reply."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "※匿名发送不会发送您的姓名或邮箱地址。如需回复，请在详细内容中填写联系方式。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "※匿名傳送不會傳送您的姓名或電子郵件。如需回覆，請於詳細內容中填寫聯絡方式。"
+          }
+        }
+      }
+    },
+    "送信完了": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送完成"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "傳送完成"
+          }
+        }
+      }
+    },
+    "ご要望・不具合報告を匿名で開発元へ送信しました。ご協力ありがとうございます！": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your feedback has been sent anonymously to the developer. Thank you!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您的建议与问题反馈已匿名发送给开发者。感谢您的配合！"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您的建議與問題回報已匿名傳送給開發者。感謝您的協助！"
+          }
+        }
+      }
+    },
+    "送信できませんでした": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could Not Send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送失败"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法傳送"
+          }
+        }
+      }
+    },
+    "%@\n\n入力内容は下書き保存されています。オフライン環境の場合は、通信回復後に再送信するか「コピー」「メールアプリ」をご利用ください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@\n\nYour text is saved as a draft. If you are offline, please retry once online or use Copy / Email App."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@\n\n输入内容已保存为草稿。如当前处于离线环境，请在网络恢复后重试，或使用「复制」/「邮件应用」。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@\n\n輸入內容已儲存為草稿。若目前處於離線環境，請於網路恢復後重試，或使用「複製」/「郵件 App」。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

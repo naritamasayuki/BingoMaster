@@ -8,6 +8,8 @@
 	<string>ca-app-pub-4261439423960578/4836529596</string>
 	<key>AdMobEventPerkRewardedUnitID</key>
 	<string>ca-app-pub-4261439423960578/4533277261</string>
+	<key>BugReportFormSubmitEndpoint</key>
+	<string>1c4b408efd91d99ee06dc7dce2764b4a</string>
 	<key>BugReportSupportEmail</key>
 	<string>doronko.narunaru@gmail.com</string>
 	<key>BugReportWebFormURL</key>

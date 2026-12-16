@@ -934,4 +934,85 @@ final class BingoMasterTests: XCTestCase {
         XCTAssertEqual(playerVM.previousGameDrawCount, 12)
         XCTAssertTrue(playerVM.drawnNumbers.isEmpty)
     }
+
+    func testBugReportBuilderFormSubmitURLPayloadAndMockSubmission() async throws {
+        let endpointURL = BugReportBuilder.makeFormSubmitURL(endpoint: "doronko.narunaru@gmail.com")
+        XCTAssertEqual(endpointURL?.absoluteString, "https://formsubmit.co/ajax/doronko.narunaru@gmail.com")
+        XCTAssertNil(BugReportBuilder.makeFormSubmitURL(endpoint: "   "))
+
+        let payloadData = try XCTUnwrap(
+            BugReportBuilder.makeFormSubmitPayload(category: .featureRequest, reportBody: "匿名送信テスト本文")
+        )
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: payloadData) as? [String: String])
+        XCTAssertEqual(json["_captcha"], "false")
+        XCTAssertEqual(json["_template"], "table")
+        XCTAssertEqual(json["message"], "匿名送信テスト本文")
+        XCTAssertTrue((json["_subject"] ?? "").contains("ビンゴマスター"))
+
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockFormSubmitURLProtocol.self]
+        let mockSession = URLSession(configuration: config)
+
+        MockFormSubmitURLProtocol.handler = { request in
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 200,
+                httpVersion: nil,
+                headerFields: nil
+            )!
+            let body = Data(#"{"success":"true","message":"The form was submitted successfully."}"#.utf8)
+            return (response, body)
+        }
+
+        try await BugReportBuilder.submitAnonymously(
+            category: .bug,
+            reportBody: "テスト送信",
+            session: mockSession
+        )
+
+        MockFormSubmitURLProtocol.handler = { request in
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 500,
+                httpVersion: nil,
+                headerFields: nil
+            )!
+            return (response, Data())
+        }
+
+        do {
+            try await BugReportBuilder.submitAnonymously(
+                category: .bug,
+                reportBody: "失敗テスト",
+                session: mockSession
+            )
+            XCTFail("HTTP 500 時はエラーを throw すること")
+        } catch {
+            // 期待通りのエラーハンドリング
+        }
+    }
+}
+
+private final class MockFormSubmitURLProtocol: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let handler = Self.handler else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unknown))
+            return
+        }
+        do {
+            let (response, data) = try handler(request)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
 }

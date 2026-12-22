@@ -9321,6 +9321,144 @@
           }
         }
       }
+    },
+    "イベントパスを72時間延長": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extend Event Pass (+72 Hours)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "延长72小时活动通行证"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "延長72小時活動通行證"
+          }
+        }
+      }
+    },
+    "送信中...": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在发送..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在傳送..."
+          }
+        }
+      }
+    },
+    "そのまま送信する（登録不要）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send Directly (No Sign-Up)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直接发送（无需注册）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直接傳送（無需註冊）"
+          }
+        }
+      }
+    },
+    "メールアプリ不要・名前やメールアドレスは自動では送りません": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No email app needed • Your name and email are not sent automatically"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无需邮件应用・不会自动发送您的姓名或邮箱"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無需郵件App・不會自動傳送您的姓名或電子郵件"
+          }
+        }
+      }
+    },
+    "送信内容（本文と、アプリ・iOS のバージョン、機種、利用状況）は、フォーム送信サービス formsubmit.co を経由して開発者にメールで届きます。名前やメールアドレスは自動では送りません。連絡先を書いた場合は、その内容も届きます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your message and diagnostic details (app/iOS version, device model, progress) are emailed to the developer via formsubmit.co. Your name and email are not sent automatically unless you include them."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送内容（正文及应用/iOS版本、设备型号、使用状态）将通过表单服务 formsubmit.co 以邮件形式发送给开发者。系统不会自动发送您的姓名或邮箱；如果您填写了联系方式，该内容也会一并发送。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "傳送內容（內文及App/iOS版本、裝置型號、使用狀態）將透過表單服務 formsubmit.co 以郵件形式傳送給開發者。系統不會自動傳送您的姓名或電子郵件；若您填寫了聯絡方式，該內容也會一併傳送。"
+          }
+        }
+      }
+    },
+    "・本アプリが保存する出目履歴、ビンゴカード状態、ニックネーム、および不正防止用の端末固有IDは、すべてお客様の端末内（UserDefaults および Keychain）にのみ保存されます。\n・司会者と参加者間のデータ同期は、Apple標準の近距離P2P通信（MultipeerConnectivity）を介して会場内の端末間でのみ直接行われます。\n・「不具合・ご要望を報告する」から送信機能をご利用いただいた場合のみ、ご入力内容と端末の診断情報（アプリ・iOSバージョン、機種、利用状況）がフォーム送信サービス（formsubmit.co）を経由して開発者へメールで送信されます。\n・本アプリは無料提供のため Google AdMob による広告を表示します。広告の配信・効果測定のため、Google が広告識別子（トラッキング許可時のみ）や端末情報等を収集・利用する場合があります。トラッキングは iOS の「設定 > プライバシーとセキュリティ > トラッキング」でいつでも変更できます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• Drawn number history, bingo card state, nickname, and anti-cheat device ID are stored solely on your device (UserDefaults and Keychain).\n• Data sync between host and players occurs directly between nearby devices via Apple's MultipeerConnectivity.\n• Only when you send feedback from 'Report a Bug or Request', your message and diagnostic info (app/iOS version, device model, progress) are emailed to the developer via formsubmit.co.\n• This app shows ads via Google AdMob to stay free. Google may collect and use the advertising identifier (only if you allow tracking) and device information. You can change tracking at any time in iOS Settings > Privacy & Security > Tracking."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "・本应用保存的开奖历史、宾果卡状态、昵称及防作弊设备ID均仅保存在您的设备本地（UserDefaults 与 Keychain）。\n・主持人与参与者之间的数据同步仅通过 Apple 近距离 P2P 通信（MultipeerConnectivity）在现场设备间直接进行。\n・仅当您使用「报告问题或提出建议」发送功能时，您填写的内容与诊断信息（应用/iOS版本、设备型号、使用状态）才会通过 formsubmit.co 以邮件形式发送给开发者。\n・为保持免费，本应用通过 Google AdMob 展示广告。Google 可能会收集和使用广告标识符（仅在您允许跟踪时）及设备信息。您可随时在 iOS「设置 > 隐私与安全性 > 跟踪」中更改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "・本應用程式儲存的開獎歷史、賓果卡狀態、暱稱及防作弊裝置ID均僅儲存在您的裝置本地（UserDefaults 與 Keychain）。\n・主持人與參與者之間的資料同步僅透過 Apple 近距離 P2P 通訊（MultipeerConnectivity）在現場裝置間直接進行。\n・僅當您使用「回報問題或提出建議」傳送功能時，您填寫的內容與診斷資訊（App/iOS版本、裝置型號、使用狀態）才會透過 formsubmit.co 以郵件形式傳送給開發者。\n・為維持免費，本應用程式透過 Google AdMob 顯示廣告。Google 可能會收集及使用廣告識別碼（僅在您允許追蹤時）與裝置資訊。您可隨時在 iOS「設定 > 隱私權與安全性 > 追蹤」中變更。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

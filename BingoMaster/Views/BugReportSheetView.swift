@@ -67,19 +67,18 @@ enum BugReportBuilder {
         return ""
     }
 
-    /// FormSubmit 匿名送信用の宛先識別子（Info.plist の BugReportFormSubmitEndpoint 優先、未設定時は supportEmail）
-    static var formSubmitEndpoint: String {
-        if let customEndpoint = Bundle.main.object(forInfoDictionaryKey: "BugReportFormSubmitEndpoint") as? String {
-            let trimmed = customEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                return trimmed
-            }
+    /// FormSubmit 匿名送信用の宛先識別子（Info.plist の BugReportFormSubmitEndpoint のみ参照し、未設定時は nil）
+    static var formSubmitEndpoint: String? {
+        guard let customEndpoint = Bundle.main.object(forInfoDictionaryKey: "BugReportFormSubmitEndpoint") as? String else {
+            return nil
         }
-        return supportEmail
+        let trimmed = customEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     /// FormSubmit AJAX API エンドポイント URL を生成する
-    static func makeFormSubmitURL(endpoint: String = formSubmitEndpoint) -> URL? {
+    static func makeFormSubmitURL(endpoint: String? = formSubmitEndpoint) -> URL? {
+        guard let endpoint else { return nil }
         let trimmed = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
               let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
@@ -328,32 +327,34 @@ struct BugReportSheetView: View {
                 }
 
                 Section {
-                    // 最優先: アプリ内から完全匿名で直接送信（FormSubmit）
-                    Button {
-                        submitReportAnonymously()
-                    } label: {
-                        HStack(spacing: 10) {
-                            if isSubmittingAnonymously {
-                                ProgressView()
-                            } else {
-                                Image(systemName: "paperplane.fill")
-                                    .foregroundStyle(.white)
-                                    .frame(width: 28, height: 28)
-                                    .background(Color.blue)
-                                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    // 最優先: アプリ内からフォーム送信（エンドポイント設定時のみ表示）
+                    if BugReportBuilder.makeFormSubmitURL() != nil {
+                        Button {
+                            submitReportAnonymously()
+                        } label: {
+                            HStack(spacing: 10) {
+                                if isSubmittingAnonymously {
+                                    ProgressView()
+                                } else {
+                                    Image(systemName: "paperplane.fill")
+                                        .foregroundStyle(.white)
+                                        .frame(width: 28, height: 28)
+                                        .background(Color.blue)
+                                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(isSubmittingAnonymously ? String(localized: "送信中...") : String(localized: "そのまま送信する（登録不要）"))
+                                        .font(.subheadline.weight(.bold))
+                                        .foregroundStyle(.primary)
+                                    Text("メールアプリ不要・名前やメールアドレスは自動では送りません")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(isSubmittingAnonymously ? String(localized: "匿名で送信中...") : String(localized: "匿名でそのまま送信する（登録不要）"))
-                                    .font(.subheadline.weight(.bold))
-                                    .foregroundStyle(.primary)
-                                Text("メールアプリ不要・あなたのメールアドレスは送信されません")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
+                            .padding(.vertical, 2)
                         }
-                        .padding(.vertical, 2)
+                        .disabled(isSubmittingAnonymously)
                     }
-                    .disabled(isSubmittingAnonymously)
 
                     // Webフォーム（アプリ内ブラウザで開く）
                     Button {
@@ -422,7 +423,7 @@ struct BugReportSheetView: View {
                 } header: {
                     Text("4. 送信・共有方法を選択")
                 } footer: {
-                    Text("※匿名送信ではお名前・メールアドレス等は一切送信されません。返信が必要な場合は内容欄にご連絡先をご記入ください。")
+                    Text("送信内容（本文と、アプリ・iOS のバージョン、機種、利用状況）は、フォーム送信サービス formsubmit.co を経由して開発者にメールで届きます。名前やメールアドレスは自動では送りません。連絡先を書いた場合は、その内容も届きます。")
                         .font(.caption2)
                 }
             }

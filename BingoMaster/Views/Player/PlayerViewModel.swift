@@ -145,6 +145,13 @@ final class PlayerViewModel: ObservableObject {
         sendStatusToHost(status: evaluation.status, reachCount: evaluation.reachLineCount)
     }
 
+    private var currentExpectedHostTag: String {
+        guard isGameInProgress, let hostID = lockedHostID, !hostID.isEmpty else {
+            return ""
+        }
+        return MultipeerSyncManager.hostTag(for: hostID)
+    }
+
     private func setupSyncCallbacks() {
         syncManager.onPeerConnectedToPlayer = { [weak self] _ in
             guard let self = self else { return }
@@ -156,7 +163,8 @@ final class PlayerViewModel: ObservableObject {
                 reachLineCount: self.evaluation.reachLineCount,
                 cardNumbers: self.cardCells.map { $0.number },
                 punchedIndices: self.cardCells.filter { $0.isPunched }.map { $0.id },
-                requestSync: true
+                requestSync: true,
+                expectedHostTag: self.currentExpectedHostTag
             )
             self.syncManager.sendPlayerPayload(syncRequestPayload)
         }
@@ -287,7 +295,7 @@ final class PlayerViewModel: ObservableObject {
         latestDrawnNumber = latest ?? validNumbers.last
         storage.savePlayerDrawnNumbers(validNumbers)
 
-        if validNumbers.count == 30 {
+        if validNumbers.count >= 10 {
             BetweenGamesInterstitial.shared.preloadIfNeeded()
         }
 
@@ -406,6 +414,11 @@ final class PlayerViewModel: ObservableObject {
         showHostResetNoticeAlert = true
     }
 
+    /// リセット通知を閉じた際に、広告よりも優先して App Store レビュー依頼を出すべきか
+    var hasPendingReviewRequest: Bool {
+        didAchieveBingoInCurrentGame && BingoStorage.shouldRequestReviewForCurrentVersion()
+    }
+
     /// 「ゲームがリセットされました」アラートを閉じた後に呼ぶ（アラートやゲーム途中とレビュー依頼を重ねない）
     func requestReviewIfBingoAchievedInLastGame() {
         guard didAchieveBingoInCurrentGame else { return }
@@ -448,7 +461,8 @@ final class PlayerViewModel: ObservableObject {
             reachLineCount: reachCount,
             cardNumbers: cardCells.map { $0.number },
             punchedIndices: cardCells.filter { $0.isPunched }.map { $0.id },
-            requestSync: false
+            requestSync: false,
+            expectedHostTag: currentExpectedHostTag
         )
         syncManager.sendPlayerPayload(payload)
     }

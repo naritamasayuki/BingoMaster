@@ -991,6 +991,53 @@ final class BingoMasterTests: XCTestCase {
             // 期待通りのエラーハンドリング
         }
     }
+
+    @MainActor
+    func testHostUpgradeStoreStackedEventPassExpiryAndClockRollbackGuard() {
+        let suiteName = "BingoMasterTests.StackedPass.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let base = Date(timeIntervalSince1970: 1_766_000_000)
+        // 24時間後に2本目を購入すると、残り48時間を失わず144時間後まで延長されること
+        let secondPurchase = base.addingTimeInterval(24 * 3600)
+        let stackedExpiry = HostUpgradeStore.stackedPassExpiry(purchaseDates: [base, secondPurchase])
+        XCTAssertEqual(stackedExpiry, base.addingTimeInterval(144 * 3600))
+
+        // 時計を過去（購入時刻より前）に巻き戻しても有効扱いにならないこと
+        let store = HostUpgradeStore(defaults: defaults, startListening: false)
+        store.applyEntitlementStateForTesting(
+            hasPro: false,
+            eventPassExpiresAt: base.addingTimeInterval(72 * 3600),
+            eventPassPurchasedAt: base
+        )
+        XCTAssertFalse(store.isAdFree(at: base.addingTimeInterval(-60)), "時計巻き戻し時は無効とすること")
+        XCTAssertTrue(store.isAdFree(at: base.addingTimeInterval(3600)))
+        XCTAssertFalse(store.isAdFree(at: base.addingTimeInterval(72 * 3600)))
+    }
+
+    @MainActor
+    func testHostIgnoresPayloadFromPlayerLockedToAnotherHost() {
+        let storage = InMemoryBingoStorage()
+        let sync = MockBingoSyncManager()
+        let hostVM = HostViewModel(syncManager: sync, storage: storage)
+        let playerCard = BingoLogic.generateCard().map { $0.number }
+
+        let otherHostTag = MultipeerSyncManager.hostTag(for: "host-A-other")
+        hostVM.handleReceivedPlayerPayload(PlayerToHostPayload(
+            playerID: "player-locked-to-A",
+            playerName: "たろう",
+            status: .normal,
+            reachLineCount: 0,
+            cardNumbers: playerCard,
+            punchedIndices: [12],
+            requestSync: true,
+            expectedHostTag: otherHostTag
+        ))
+
+        XCTAssertTrue(hostVM.registeredPlayerCards.isEmpty, "別の司会者にロック中の参加者を台帳へ登録しないこと")
+        XCTAssertTrue(hostVM.playerStatuses.isEmpty, "別の司会者にロック中の参加者を名簿へ追加しないこと")
+    }
 }
 
 private final class MockFormSubmitURLProtocol: URLProtocol, @unchecked Sendable {

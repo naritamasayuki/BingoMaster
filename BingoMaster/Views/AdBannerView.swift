@@ -434,6 +434,7 @@ final class BetweenGamesInterstitial {
         }
         isLoading = true
         InterstitialAd.load(with: unitID, request: Request()) { [weak self] loadedAd, error in
+            nonisolated(unsafe) let loadedAd = loadedAd
             Task { @MainActor in
                 guard let self else { return }
                 self.isLoading = false
@@ -511,6 +512,7 @@ final class EventPerkRewardedAd: ObservableObject {
         }
         isLoading = true
         RewardedAd.load(with: unitID, request: Request()) { [weak self] loadedAd, error in
+            nonisolated(unsafe) let loadedAd = loadedAd
             Task { @MainActor in
                 guard let self else { return }
                 self.isLoading = false

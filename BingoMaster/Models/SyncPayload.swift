@@ -69,6 +69,7 @@ struct PlayerToHostPayload: Codable, Equatable, Identifiable {
     var untappedDrawnCount: Int           // 手動モードで「すでに出ているのにまだ開けていない」マス数
     var theoreticalStatus: PlayerStatus   // 未タップのマスもすべて開けたと仮定した場合の理論上ステータス
     let requestSync: Bool                 // 途中参加・再接続時に司会者へこれまでの全出目を要求するフラグ
+    var expectedHostTag: String           // ロック中の司会者IDハッシュ（ゲーム外や旧版は空）
 
     init(
         playerID: String = "",
@@ -80,7 +81,8 @@ struct PlayerToHostPayload: Codable, Equatable, Identifiable {
         punchedIndices: [Int] = [],
         untappedDrawnCount: Int = 0,
         theoreticalStatus: PlayerStatus = .normal,
-        requestSync: Bool = false
+        requestSync: Bool = false,
+        expectedHostTag: String = ""
     ) {
         self.playerID = playerID
         self.playerName = playerName
@@ -92,6 +94,7 @@ struct PlayerToHostPayload: Codable, Equatable, Identifiable {
         self.untappedDrawnCount = untappedDrawnCount
         self.theoreticalStatus = theoreticalStatus
         self.requestSync = requestSync
+        self.expectedHostTag = expectedHostTag
     }
 
     enum CodingKeys: String, CodingKey {
@@ -105,6 +108,7 @@ struct PlayerToHostPayload: Codable, Equatable, Identifiable {
         case untappedDrawnCount
         case theoreticalStatus
         case requestSync
+        case expectedHostTag
     }
 
     init(from decoder: Decoder) throws {
@@ -119,5 +123,6 @@ struct PlayerToHostPayload: Codable, Equatable, Identifiable {
         self.untappedDrawnCount = try container.decodeIfPresent(Int.self, forKey: .untappedDrawnCount) ?? 0
         self.theoreticalStatus = try container.decodeIfPresent(PlayerStatus.self, forKey: .theoreticalStatus) ?? self.status
         self.requestSync = try container.decodeIfPresent(Bool.self, forKey: .requestSync) ?? false
+        self.expectedHostTag = try container.decodeIfPresent(String.self, forKey: .expectedHostTag) ?? ""
     }
 }

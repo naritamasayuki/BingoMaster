@@ -57,7 +57,7 @@ final class HostUpgradeStore: ObservableObject {
     /// 非更新サブスクリプション（72時間有効）商品 ID
     static let eventPassID = "com.naritamasayuki.bingomaster.eventpass72h"
     /// イベントパスの有効期間（72時間）
-    static let eventPassDuration: TimeInterval = 72 * 3600
+    nonisolated static let eventPassDuration: TimeInterval = 72 * 3600
 
     private static let customEventNameKey = "bingo_host_custom_event_name_v1"
     private static let bigScreenThemeKey = "bingo_host_big_screen_theme_v1"
@@ -67,6 +67,7 @@ final class HostUpgradeStore: ObservableObject {
 
     @Published private(set) var products: [Product] = []
     @Published private(set) var hasPro: Bool = false
+    @Published private(set) var eventPassPurchasedAt: Date?
     @Published private(set) var eventPassExpiresAt: Date?
     @Published private(set) var temporaryEventPerkUntil: Date?
     @Published private(set) var isLoadingProducts: Bool = false
@@ -95,6 +96,7 @@ final class HostUpgradeStore: ObservableObject {
 
     private let defaults: UserDefaults
     private var updatesTask: Task<Void, Never>?
+    private var expiryTask: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard, startListening: Bool = true) {
         self.defaults = defaults
@@ -126,6 +128,7 @@ final class HostUpgradeStore: ObservableObject {
 
     deinit {
         updatesTask?.cancel()
+        expiryTask?.cancel()
     }
 
     /// この端末の広告を完全に非表示にできるか（有料購入者のみ：Pro または 有効な72時間イベントパス）
@@ -135,10 +138,12 @@ final class HostUpgradeStore: ObservableObject {
 
     func isAdFree(at now: Date) -> Bool {
         if hasPro { return true }
-        if let expiresAt = eventPassExpiresAt, expiresAt > now {
-            return true
+        guard let expiresAt = eventPassExpiresAt else { return false }
+        if let purchasedAt = eventPassPurchasedAt, now < purchasedAt {
+            // 端末時計の巻き戻しによる不当延長を防ぐ
+            return false
         }
-        return false
+        return now < expiresAt
     }
 
     /// 司会者イベント演出機能（イベント名・大画面テーマ・100枚PDF・景品割当）が利用可能か
@@ -206,9 +211,27 @@ final class HostUpgradeStore: ObservableObject {
     }
 
     /// テスト・内部検証用：権利状態を直接反映する
-    func applyEntitlementStateForTesting(hasPro: Bool, eventPassExpiresAt: Date?) {
+    func applyEntitlementStateForTesting(
+        hasPro: Bool,
+        eventPassExpiresAt: Date?,
+        eventPassPurchasedAt: Date? = nil
+    ) {
         self.hasPro = hasPro
         self.eventPassExpiresAt = eventPassExpiresAt
+        self.eventPassPurchasedAt = eventPassPurchasedAt
+    }
+
+    /// 複数の非更新イベントパス購入履歴を積み上げて失効日時を算出する（重複期間の消失防止）
+    nonisolated static func stackedPassExpiry(
+        purchaseDates: [Date],
+        duration: TimeInterval = eventPassDuration
+    ) -> Date? {
+        var expiry: Date?
+        for date in purchaseDates.sorted() {
+            let start = max(date, expiry ?? date)
+            expiry = start.addingTimeInterval(duration)
+        }
+        return expiry
     }
 
     /// App Store から商品一覧と最新の購入権利を読み込む
@@ -226,33 +249,51 @@ final class HostUpgradeStore: ObservableObject {
         await refreshEntitlements()
     }
 
-    /// StoreKit 2 の currentEntitlements からプロおよび72時間イベントパスの有効性を判定する
+    /// StoreKit 2 のトランザクション履歴からプロおよび72時間イベントパスの有効性を判定する
     func refreshEntitlements() async {
         var foundPro = false
-        var latestPassExpiry: Date?
+        var passPurchaseDates: [Date] = []
 
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
                   transaction.revocationDate == nil else {
                 continue
             }
-            switch transaction.productID {
-            case Self.proID:
+            if transaction.productID == Self.proID {
                 foundPro = true
-            case Self.eventPassID:
-                let expiry = transaction.purchaseDate.addingTimeInterval(Self.eventPassDuration)
-                if let current = latestPassExpiry {
-                    latestPassExpiry = max(current, expiry)
-                } else {
-                    latestPassExpiry = expiry
-                }
-            default:
-                break
             }
         }
 
+        // 非更新サブスクリプションの連続購入・延長を正しく積み上げるため Transaction.all を走査する
+        for await result in Transaction.all {
+            guard case .verified(let transaction) = result,
+                  transaction.productID == Self.eventPassID,
+                  transaction.revocationDate == nil else {
+                continue
+            }
+            passPurchaseDates.append(transaction.purchaseDate)
+        }
+
         hasPro = foundPro
-        eventPassExpiresAt = latestPassExpiry
+        eventPassPurchasedAt = passPurchaseDates.min()
+        eventPassExpiresAt = Self.stackedPassExpiry(purchaseDates: passPurchaseDates)
+        scheduleExpiryRefreshIfNeeded()
+    }
+
+    /// イベントパス期限到達時にアプリを再描画して広告・機能状態を即時更新する
+    private func scheduleExpiryRefreshIfNeeded() {
+        expiryTask?.cancel()
+        expiryTask = nil
+        guard let expiry = eventPassExpiresAt, expiry > Date() else { return }
+        let remaining = expiry.timeIntervalSinceNow
+        // 念のため数秒以上先ならタイマー待機（最大値オーバーフロー防止）
+        guard remaining > 0, remaining < 30 * 24 * 3600 else { return }
+        expiryTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            await self?.refreshEntitlements()
+            self?.objectWillChange.send()
+        }
     }
 
     /// 商品を購入し、検証済みトランザクションを完了して権利を反映する

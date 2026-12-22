@@ -220,6 +220,15 @@ final class HostViewModel: ObservableObject {
 
     /// 参加者から受信したペイロードの検証・台帳ロック・リーチ/ビンゴ検算を実行する
     func handleReceivedPlayerPayload(_ payload: PlayerToHostPayload) {
+        if !payload.expectedHostTag.isEmpty,
+           payload.expectedHostTag != MultipeerSyncManager.hostTag(for: hostID) {
+            BingoLogger.logWarning(
+                BingoLogger.sync,
+                context: "別の司会者にロック中の参加者(\(payload.playerName))からの通知を無視しました"
+            )
+            return
+        }
+
         let playerKey = payload.playerID.isEmpty ? payload.playerName : payload.playerID
         var didDetectCardMismatch = false
 

@@ -179,7 +179,9 @@ struct HostUpgradeSheetView: View {
                 planCardRow(
                     badge: String(localized: "72時間・自動更新なし"),
                     badgeColor: .indigo,
-                    title: String(localized: "イベントパス（72時間）"),
+                    title: (upgradeStore.isAdFree && !upgradeStore.hasPro)
+                        ? String(localized: "イベントパスを72時間延長")
+                        : String(localized: "イベントパス（72時間）"),
                     subtitle: String(localized: "今回のイベントだけ使いたい幹事向け。購入から72時間、プロと同じ全機能が使えます（自動更新されません）。"),
                     priceText: upgradeStore.eventPassProduct?.displayPrice ?? String(localized: "準備中"),
                     isEnabled: upgradeStore.eventPassProduct != nil && !upgradeStore.isPurchasing

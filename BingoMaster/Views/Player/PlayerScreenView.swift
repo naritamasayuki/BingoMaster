@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PlayerScreenView: View {
     @Environment(\.requestReview) private var requestReview
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var viewModel: PlayerViewModel
     @ObservedObject var syncManager: MultipeerSyncManager
     let onExitRole: () -> Void
@@ -63,7 +64,7 @@ struct PlayerScreenView: View {
             .scrollDismissesKeyboard(.interactively)
 
             // ビンゴ達成時の紙吹雪エフェクト
-            if viewModel.showConfetti {
+            if viewModel.showConfetti && !reduceMotion {
                 ConfettiOverlayView()
                     .allowsHitTesting(false)
                     .ignoresSafeArea()
@@ -105,8 +106,10 @@ struct PlayerScreenView: View {
         }
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
-            withAnimation(.easeInOut(duration: 0.75).repeatForever(autoreverses: true)) {
-                pulseAnimation = true
+            if !reduceMotion {
+                withAnimation(.easeInOut(duration: 0.75).repeatForever(autoreverses: true)) {
+                    pulseAnimation = true
+                }
             }
             if viewModel.needsInitialNicknameSetup && !viewModel.isGameInProgress {
                 draftName = ""
@@ -389,7 +392,7 @@ struct PlayerScreenView: View {
                     .foregroundStyle(.red)
             }
 
-            Text("・司会者と同じ Wi-Fi に接続し、Bluetooth をオンにしてください。\n・「設定 > プライバシーとセキュリティ > ローカルネットワーク > ビンゴマスター」がオンになっているかご確認ください。")
+            Text("・Wi-Fi と Bluetooth を「オン」にしてください（会場の Wi-Fi につなぐ必要はありません。つながらない時は、会場の Wi-Fi から外してお試しください）。\n・「設定 > プライバシーとセキュリティ > ローカルネットワーク > ビンゴマスター」がオンになっているかご確認ください。")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineSpacing(2)

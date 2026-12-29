@@ -9459,6 +9459,138 @@
           }
         }
       }
+    },
+    "ご要望・不具合報告を開発元へ送信しました。ご協力ありがとうございます！": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your feedback / bug report has been sent to the developer. Thank you for your help!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您的建议或问题反馈已发送给开发者，非常感谢！"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您的建議或問題回報已傳送給開發者，非常感謝！"
+          }
+        }
+      }
+    },
+    "ネットも Wi-Fi ルーターも不要！近くの端末と自動でつながるビンゴアプリ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No internet or Wi-Fi router needed! Auto-connects to nearby devices."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无需网络或Wi-Fi路由器！自动连接附近设备的宾果应用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無需網路或Wi-Fi路由器！自動連線附近裝置的賓果應用程式"
+          }
+        }
+      }
+    },
+    "・Wi-Fi と Bluetooth を「オン」にしてください（会場の Wi-Fi につなぐ必要はありません。つながらない時は、会場の Wi-Fi から外してお試しください）。\n・「設定 > プライバシーとセキュリティ > ローカルネットワーク > ビンゴマスター」がオンになっているかご確認ください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• Turn ON Wi-Fi and Bluetooth (no need to join the venue Wi-Fi; if it cannot connect, try disconnecting from the venue Wi-Fi).\n• Make sure Settings > Privacy & Security > Local Network > Bingo Master is turned ON."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "・请开启 Wi-Fi 和蓝牙（无需连接会场 Wi-Fi；如果无法连接，请尝试断开会场 Wi-Fi 后重试）。\n・请确认「设置 > 隐私与安全性 > 本地网络 > 宾果大师」已开启。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "・請開啟 Wi-Fi 與藍牙（無需連線會場 Wi-Fi；若無法連線，請嘗試中斷會場 Wi-Fi 後再試一次）。\n・請確認「設定 > 隱私權與安全性 > 區域網路 > 賓果大師」已開啟。"
+          }
+        }
+      }
+    },
+    "%@列 %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ column %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@列 %lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@列 %lld"
+          }
+        }
+      }
+    },
+    "出ました": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Called"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已抽出"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已抽出"
+          }
+        }
+      }
+    },
+    "まだ出ていません": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not called yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未抽出"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未抽出"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -1011,7 +1011,8 @@ final class BingoMasterTests: XCTestCase {
             eventPassExpiresAt: base.addingTimeInterval(72 * 3600),
             eventPassPurchasedAt: base
         )
-        XCTAssertFalse(store.isAdFree(at: base.addingTimeInterval(-60)), "時計巻き戻し時は無効とすること")
+        XCTAssertFalse(store.isAdFree(at: base.addingTimeInterval(-600)), "時計巻き戻し（5分超）時は無効とすること")
+        XCTAssertTrue(store.isAdFree(at: base.addingTimeInterval(-120)), "サーバーとの時計ズレ（5分以内）は許容すること")
         XCTAssertTrue(store.isAdFree(at: base.addingTimeInterval(3600)))
         XCTAssertFalse(store.isAdFree(at: base.addingTimeInterval(72 * 3600)))
     }
@@ -1037,6 +1038,41 @@ final class BingoMasterTests: XCTestCase {
 
         XCTAssertTrue(hostVM.registeredPlayerCards.isEmpty, "別の司会者にロック中の参加者を台帳へ登録しないこと")
         XCTAssertTrue(hostVM.playerStatuses.isEmpty, "別の司会者にロック中の参加者を名簿へ追加しないこと")
+    }
+
+    @MainActor
+    func testCurrentPassBlockStartAndClockSkewGrace() {
+        let day0 = Date(timeIntervalSince1970: 1_800_000_000)
+        let day330 = day0.addingTimeInterval(330 * 24 * 3600)
+        let blockStart = HostUpgradeStore.currentPassBlockStart(purchaseDates: [day0, day330])
+        XCTAssertEqual(blockStart, day0.addingTimeInterval(330 * 24 * 3600), "離れた購入では最新購入ブロックの開始時刻を返すこと")
+
+        let stackedEnd = HostUpgradeStore.stackedPassExpiry(purchaseDates: [day0, day330])
+        XCTAssertEqual(stackedEnd, day330.addingTimeInterval(HostUpgradeStore.eventPassDuration))
+
+        // 5分以内の時計ズレ（購入直後の端末時計遅れ）は許容し、10分前の巻き戻しはブロックする
+        let suiteName = "BingoMasterTests.ClockSkewGrace.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            return XCTFail("UserDefaults の作成に失敗")
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = HostUpgradeStore(defaults: defaults, startListening: false)
+        store.applyEntitlementStateForTesting(
+            hasPro: false,
+            eventPassExpiresAt: day330.addingTimeInterval(HostUpgradeStore.eventPassDuration),
+            eventPassPurchasedAt: blockStart
+        )
+        XCTAssertTrue(store.isAdFree(at: day330.addingTimeInterval(-120)), "2分程度のサーバー時計ズレは許容すること")
+        XCTAssertFalse(store.isAdFree(at: day330.addingTimeInterval(-600)), "10分以上の巻き戻しは拒否すること")
+        XCTAssertFalse(store.isAdFree(at: day0.addingTimeInterval(100 * 24 * 3600)), "過去購入より後・今回購入ブロックより前への巻き戻しは拒否すること")
+    }
+
+    func testFormSubmitPayloadIncludesHoneypot() throws {
+        let data = try XCTUnwrap(
+            BugReportBuilder.makeFormSubmitPayload(category: .featureRequest, reportBody: "テスト")
+        )
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: String])
+        XCTAssertEqual(json["_honey"], "")
     }
 }
 

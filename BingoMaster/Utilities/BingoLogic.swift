@@ -206,7 +206,12 @@ enum BingoCardPDFGenerator {
     ) -> Data {
         let safeCount = max(1, min(100, cardCount))
         let trimmedTitle = eventTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedTitle = (trimmedTitle?.isEmpty == false) ? trimmedTitle! : "BINGO MASTER"
+        let resolvedTitle: String
+        if let trimmedTitle, !trimmedTitle.isEmpty {
+            resolvedTitle = trimmedTitle
+        } else {
+            resolvedTitle = "BINGO MASTER"
+        }
         var cards: [[BingoCardCell]] = []
         var seenSignatures = Set<[Int]>()
         cards.reserveCapacity(safeCount)

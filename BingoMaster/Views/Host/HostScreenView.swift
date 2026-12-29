@@ -670,6 +670,7 @@ struct HostScreenView: View {
                             let isLatest = viewModel.drawnNumbers.last == num
                             Text("\(num)")
                                 .font(.caption.weight(isDrawn ? .black : .medium))
+                                .underline(isDrawn)
                                 .frame(maxWidth: .infinity, minHeight: 26)
                                 .background(
                                     isDrawn ? column.color : Color(uiColor: .tertiarySystemFill)
@@ -683,6 +684,8 @@ struct HostScreenView: View {
                                             lineWidth: 2
                                         )
                                 )
+                                .accessibilityLabel(String(localized: "\(column.rawValue)列 \(num)"))
+                                .accessibilityValue(isDrawn ? String(localized: "出ました") : String(localized: "まだ出ていません"))
                         }
                     }
                 }
@@ -1064,7 +1067,13 @@ private struct HostBigScreenView: View {
             )
             .ignoresSafeArea()
 
-            VStack(spacing: 16) {
+            GeometryReader { geo in
+                let scale = max(0.85, min(geo.size.width / 390, geo.size.height / 720, 1.85))
+                let ballDiameter = min(210 * scale, geo.size.height * 0.34, geo.size.width * 0.56)
+                let boardFontSize = max(11, min(20, 11 * scale * 1.4))
+                let boardCellHeight = max(28, min(46, 28 * scale))
+
+                VStack(spacing: 12 * min(scale, 1.3)) {
                 // 上部操作バー
                 HStack {
                     Text(headerTitle)
@@ -1127,20 +1136,20 @@ private struct HostBigScreenView: View {
                                 endRadius: 160
                             )
                         )
-                        .frame(width: 210, height: 210)
+                        .frame(width: ballDiameter, height: ballDiameter)
                         .shadow(color: ballColor.opacity(0.6), radius: 22)
 
                     Circle()
-                        .strokeBorder(Color.white.opacity(0.8), lineWidth: 6)
-                        .frame(width: 196, height: 196)
+                        .strokeBorder(Color.white.opacity(0.8), lineWidth: max(4, 6 * min(scale, 1.3)))
+                        .frame(width: max(0, ballDiameter - 14), height: max(0, ballDiameter - 14))
 
                     if let number = currentNumber, let col = column {
                         VStack(spacing: 0) {
                             Text(col.rawValue)
-                                .font(.title.weight(.black))
+                                .font(.system(size: max(20, ballDiameter * 0.16), weight: .black, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.95))
                             Text("\(number)")
-                                .font(.system(size: 88, weight: .black, design: .rounded))
+                                .font(.system(size: max(48, ballDiameter * 0.42), weight: .black, design: .rounded))
                                 .foregroundStyle(.white)
                                 .contentTransition(.numericText())
                         }
@@ -1174,9 +1183,9 @@ private struct HostBigScreenView: View {
                     ForEach(BingoColumn.allCases) { col in
                         HStack(spacing: 5) {
                             Text(col.rawValue)
-                                .font(.subheadline.weight(.black))
+                                .font(.system(size: boardFontSize, weight: .black, design: .rounded))
                                 .foregroundStyle(.white)
-                                .frame(width: 28, height: 32)
+                                .frame(width: max(28, 28 * scale), height: boardCellHeight)
                                 .background(col.color)
                                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
@@ -1184,15 +1193,20 @@ private struct HostBigScreenView: View {
                                 let isDrawn = drawnSet.contains(num)
                                 let isLatest = viewModel.drawnNumbers.last == num
                                 Text("\(num)")
-                                    .font(.system(size: 11, weight: isDrawn ? .black : .medium))
-                                    .frame(maxWidth: .infinity, minHeight: 28)
-                                    .background(isDrawn ? col.color : Color.white.opacity(0.08))
-                                    .foregroundStyle(isDrawn ? .white : .white.opacity(0.35))
+                                    .font(.system(size: boardFontSize, weight: isDrawn ? .black : .bold, design: .rounded))
+                                    .underline(isDrawn)
+                                    .minimumScaleFactor(0.5)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, minHeight: boardCellHeight)
+                                    .background(isDrawn ? col.color : Color.white.opacity(0.10))
+                                    .foregroundStyle(isDrawn ? .white : .white.opacity(0.55))
                                     .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 4, style: .continuous)
                                             .strokeBorder(isLatest ? Color.yellow : Color.clear, lineWidth: 2)
                                     )
+                                    .accessibilityLabel(String(localized: "\(col.rawValue)列 \(num)"))
+                                    .accessibilityValue(isDrawn ? String(localized: "出ました") : String(localized: "まだ出ていません"))
                             }
                         }
                     }
@@ -1237,6 +1251,8 @@ private struct HostBigScreenView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 20)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
             // 大画面表示中でもリーチ・ビンゴ達成トーストを見逃さないよう上部へ重ねて表示

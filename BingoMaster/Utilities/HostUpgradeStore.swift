@@ -139,8 +139,8 @@ final class HostUpgradeStore: ObservableObject {
     func isAdFree(at now: Date) -> Bool {
         if hasPro { return true }
         guard let expiresAt = eventPassExpiresAt else { return false }
-        if let purchasedAt = eventPassPurchasedAt, now < purchasedAt {
-            // 端末時計の巻き戻しによる不当延長を防ぐ
+        if let purchasedAt = eventPassPurchasedAt, now < purchasedAt.addingTimeInterval(-300) {
+            // 端末時計の巻き戻しによる不当延長を防ぐ（サーバーとの時計ズレは5分まで許容）
             return false
         }
         return now < expiresAt
@@ -234,6 +234,24 @@ final class HostUpgradeStore: ObservableObject {
         return expiry
     }
 
+    /// 現在の有効期限につながる連続購入ブロックの開始時刻を返す（時計巻き戻し判定の基準用）
+    nonisolated static func currentPassBlockStart(
+        purchaseDates: [Date],
+        duration: TimeInterval = eventPassDuration
+    ) -> Date? {
+        var blockStart: Date?
+        var expiry: Date?
+        for date in purchaseDates.sorted() {
+            if let currentExpiry = expiry, date < currentExpiry {
+                expiry = currentExpiry.addingTimeInterval(duration)
+            } else {
+                blockStart = date
+                expiry = date.addingTimeInterval(duration)
+            }
+        }
+        return blockStart
+    }
+
     /// App Store から商品一覧と最新の購入権利を読み込む
     func load() async {
         guard !isLoadingProducts else { return }
@@ -275,7 +293,7 @@ final class HostUpgradeStore: ObservableObject {
         }
 
         hasPro = foundPro
-        eventPassPurchasedAt = passPurchaseDates.min()
+        eventPassPurchasedAt = Self.currentPassBlockStart(purchaseDates: passPurchaseDates)
         eventPassExpiresAt = Self.stackedPassExpiry(purchaseDates: passPurchaseDates)
         scheduleExpiryRefreshIfNeeded()
     }

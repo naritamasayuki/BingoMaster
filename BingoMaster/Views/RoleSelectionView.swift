@@ -127,7 +127,7 @@ struct RoleSelectionView: View {
                         Text("ビンゴマスター")
                             .font(.system(size: 32, weight: .black, design: .rounded))
 
-                        Text("インターネット不要！近くの端末と自動につながるビンゴアプリ")
+                        Text("ネットも Wi-Fi ルーターも不要！近くの端末と自動でつながるビンゴアプリ")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)

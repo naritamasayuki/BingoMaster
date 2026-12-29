@@ -72,7 +72,7 @@ struct HostUpgradeSheetView: View {
                         Text("この端末の広告非表示・全イベント演出機能が永続でご利用いただけます。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                    } else if let expiry = upgradeStore.eventPassExpiresAt, expiry > Date() {
+                    } else if !upgradeStore.hasPro, upgradeStore.isAdFree, let expiry = upgradeStore.eventPassExpiresAt {
                         Text("イベントパス（72時間）有効中")
                             .font(.headline.weight(.bold))
                         Text("有効期限: \(expiry.formatted(date: .abbreviated, time: .shortened))")

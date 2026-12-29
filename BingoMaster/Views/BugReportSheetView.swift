@@ -93,6 +93,7 @@ enum BugReportBuilder {
             "_subject": "【ビンゴマスター】\(category.localizedTitle)",
             "_template": "table",
             "_captcha": "false",
+            "_honey": "",
             "category": category.localizedTitle,
             "message": reportBody
         ]
@@ -119,8 +120,6 @@ enum BugReportBuilder {
         request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("https://naritamasayuki.github.io", forHTTPHeaderField: "Origin")
-        request.setValue("https://naritamasayuki.github.io/BingoMaster/", forHTTPHeaderField: "Referer")
         request.httpBody = payloadData
 
         let (data, response) = try await session.data(for: request)
@@ -457,7 +456,7 @@ struct BugReportSheetView: View {
                     dismiss()
                 }
             } message: {
-                Text("ご要望・不具合報告を匿名で開発元へ送信しました。ご協力ありがとうございます！")
+                Text("ご要望・不具合報告を開発元へ送信しました。ご協力ありがとうございます！")
             }
             .alert(
                 "送信できませんでした",

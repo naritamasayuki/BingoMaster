@@ -811,7 +811,7 @@ struct HostScreenView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "crown.fill")
                         .foregroundStyle(.orange)
-                    Text(upgradeStore.hasActiveEventPerks ? String(localized: "イベント演出設定（イベント名・テーマ・景品）") : String(localized: "プロ機能・イベント演出（広告非表示・100枚PDF）"))
+                    Text(upgradeStore.hasActiveEventPerks ? String(localized: "イベント演出設定（イベント名・テーマ・景品）") : String(localized: "社名入りスクリーン・景品発表・広告なし（プロ）"))
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
@@ -899,13 +899,26 @@ struct HostScreenView: View {
                             .foregroundStyle(.secondary)
                         }
 
-                        Button {
-                            pendingRestoreRecord = record
-                        } label: {
-                            Label("このゲーム状態（出目・参加者）を復元する", systemImage: "arrow.uturn.backward.circle.fill")
-                                .font(.caption.weight(.bold))
+                        HStack(spacing: 10) {
+                            Button {
+                                pendingRestoreRecord = record
+                            } label: {
+                                Label("このゲーム状態（出目・参加者）を復元する", systemImage: "arrow.uturn.backward.circle.fill")
+                                    .font(.caption.weight(.bold))
+                            }
+                            .buttonStyle(.borderedProminent)
+
+                            if let resultImage = renderResultCardImage(for: record) {
+                                ShareLink(
+                                    item: Image(uiImage: resultImage),
+                                    preview: SharePreview(String(localized: "ビンゴ結果"), image: Image(uiImage: resultImage))
+                                ) {
+                                    Label("結果を共有", systemImage: "square.and.arrow.up")
+                                        .font(.caption.weight(.bold))
+                                }
+                                .buttonStyle(.bordered)
+                            }
                         }
-                        .buttonStyle(.borderedProminent)
                         .padding(.top, 2)
                     }
                     .padding(.vertical, 4)
@@ -941,6 +954,46 @@ struct HostScreenView: View {
                 Text("現在進行中のゲームがある場合は自動的に履歴へ保存したうえで、選択した履歴の出目と参加者状態を復元します。")
             }
         }
+    }
+
+    // MARK: - 結果カード画像生成（LINE / SNS 共有用）
+
+    @MainActor
+    private func renderResultCardImage(for record: PastGameRecord) -> UIImage? {
+        let title = upgradeStore.effectiveEventTitle ?? String(localized: "ビンゴマスター 結果発表")
+        let winnerNames: [String]
+        if !record.bingoRanking.isEmpty {
+            winnerNames = record.bingoRanking
+        } else {
+            winnerNames = record.players.filter { $0.status == .bingo }.map(\.playerName)
+        }
+        let card = VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.title2.weight(.black))
+            Text("\(record.formattedDate) ・ \(record.drawnNumbers.count)球")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if !winnerNames.isEmpty {
+                Divider()
+                ForEach(Array(winnerNames.enumerated()), id: \.offset) { idx, name in
+                    let prize = idx < record.prizeSnapshot.count ? record.prizeSnapshot[idx] : nil
+                    Text("\(idx + 1)位  \(name)\(prize.map { "  🎁\($0)" } ?? "")")
+                        .font(.headline.weight(.bold))
+                }
+            }
+            if !upgradeStore.hasActiveEventPerks {
+                Text("ビンゴマスター")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+            }
+        }
+        .padding(24)
+        .frame(width: 420, alignment: .leading)
+        .background(Color.white)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 2.0
+        return renderer.uiImage
     }
 
     // MARK: - 紙カード通し番号の検算シート

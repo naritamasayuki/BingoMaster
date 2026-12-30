@@ -10,9 +10,14 @@ struct HostUpgradeSheetView: View {
     /// 抽選前かつ非投影時のみ、リワード広告による12時間無料体験ボタンを表示する
     let canOfferRewardedTrial: Bool
 
+    @State private var previewTheme: BigScreenTheme = HostUpgradeStore.shared.selectedTheme
+
     var body: some View {
         NavigationStack {
             List {
+                // 当日の大画面・ビンゴ演出プレビュー（無料ユーザーでもテーマを切り替えて体験可能）
+                previewSection
+
                 // 現在のステータス表示
                 statusSection
 
@@ -54,6 +59,64 @@ struct HostUpgradeSheetView: View {
     }
 
     // MARK: - セクション構成
+
+    private var previewSection: some View {
+        Section {
+            ZStack {
+                LinearGradient(
+                    colors: previewTheme.backgroundColors,
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                VStack(spacing: 8) {
+                    Text(
+                        upgradeStore.customEventName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ? String(localized: "○○株式会社 2027 新年会")
+                            : upgradeStore.customEventName
+                    )
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(1)
+
+                    Text("BINGO!")
+                        .font(.system(size: 38, weight: .black, design: .rounded))
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [.yellow, .orange, .pink],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+
+                    Text(String(localized: "1位 たろうさん"))
+                        .font(.subheadline.weight(.heavy))
+                        .foregroundStyle(.white)
+
+                    Label(String(localized: "和牛カタログギフト"), systemImage: "gift.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.yellow)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 4)
+                        .background(Color.white.opacity(0.15))
+                        .clipShape(Capsule())
+                }
+                .padding(16)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 170)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 8, trailing: 12))
+
+            Picker("テーマ", selection: $previewTheme) {
+                ForEach(BigScreenTheme.allCases) { theme in
+                    Text(theme.displayName).tag(theme)
+                }
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text("当日のスクリーンはこう見えます")
+        }
+    }
 
     private var statusSection: some View {
         Section {

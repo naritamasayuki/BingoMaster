@@ -39,10 +39,7 @@ struct PlayerScreenView: View {
                         connectionTroubleshootCard
                     }
 
-                    // 2. 「⚡ 自動穴あけモード」＆効果音トグル＆操作ガイド
-                    autoPunchToggleSection
-
-                    // 3. 手動モード時の「🎯 タップして開ける！」通知バナー
+                    // 2. 手動モード時の「🎯 タップして開ける！」通知バナー
                     if !viewModel.isAutoPunch && viewModel.highlightedCellCount > 0 {
                         manualTapPromptBanner
                     }
@@ -111,18 +108,26 @@ struct PlayerScreenView: View {
                 }
             }
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button {
-                    if viewModel.isGameInProgress {
-                        viewModel.antiCheatAlertMessage = String(localized: "ゲーム進行中はニックネームを変更できません（次のゲームから変更できます）。")
-                    } else {
-                        draftName = viewModel.playerName
-                        isEditingName = true
+                Menu {
+                    Toggle(String(localized: "自動で穴をあける"), isOn: $viewModel.isAutoPunch)
+                    Toggle(String(localized: "効果音"), isOn: $viewModel.isSoundEnabled)
+                    Divider()
+                    Button {
+                        if viewModel.isGameInProgress {
+                            viewModel.antiCheatAlertMessage = String(localized: "ゲーム進行中はニックネームを変更できません（次のゲームから変更できます）。")
+                        } else {
+                            draftName = viewModel.playerName
+                            isEditingName = true
+                        }
+                    } label: {
+                        Label(
+                            viewModel.isGameInProgress ? String(localized: "名前固定中") : String(localized: "名前変更"),
+                            systemImage: viewModel.isGameInProgress ? "lock.circle" : "person.crop.circle"
+                        )
                     }
                 } label: {
-                    Label(
-                        viewModel.isGameInProgress ? String(localized: "名前固定中") : String(localized: "名前変更"),
-                        systemImage: viewModel.isGameInProgress ? "lock.circle" : "person.crop.circle"
-                    )
+                    Image(systemName: "ellipsis.circle")
+                        .accessibilityLabel(String(localized: "設定メニュー"))
                 }
             }
         }

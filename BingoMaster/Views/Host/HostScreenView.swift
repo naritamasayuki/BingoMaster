@@ -24,6 +24,7 @@ struct HostScreenView: View {
     @State private var inspectingPlayer: PlayerToHostPayload?
     @State private var pendingRestoreRecord: PastGameRecord?
     @State private var showExitConfirmationAlert: Bool = false
+    @State private var showPrepTools: Bool = true
 
     var body: some View {
         attachHostSheets(to: hostBaseContent)
@@ -207,31 +208,79 @@ struct HostScreenView: View {
 
     private var mainScrollContent: some View {
         VStack(spacing: 16) {
-            // 1. 接続ステータス＆参加者リーチ・ビンゴ集計バー
-            connectionAndStatusBar
-
-            // 準備中（出目0球・非投影）のときだけ季節の景品 PR カードを上部に表示
-            if viewModel.drawnNumbers.isEmpty && !AdMobManager.isProjectingOrMirroring() {
-                PartyGoodsBannerCard {
-                    showPartyGoodsSheet = true
+            // 準備中（0球・非投影）かつイベントパス残り6時間未満の時だけ延長案内を表示
+            if viewModel.drawnNumbers.isEmpty,
+               !AdMobManager.isProjectingOrMirroring(),
+               let remaining = upgradeStore.eventPassRemaining,
+               remaining < 6 * 3600 {
+                Button {
+                    showUpgradeSheet = true
+                } label: {
+                    Label(
+                        String(localized: "イベントパスの残りは\(Int(remaining / 3600) + 1)時間です。延長する"),
+                        systemImage: "clock.badge.exclamationmark"
+                    )
+                    .font(.footnote.weight(.bold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(Color.orange.opacity(0.15))
+                    .foregroundStyle(.orange)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
+                .buttonStyle(.plain)
             }
 
-            // 2. 特大ルーレットボール＆抽選コントロール
+            // 1. 主役の特大ルーレットボール＆抽選コントロールを最上部へ配置
             ballAndControlsSection
 
-            // 3. 直近の出目履歴（横スクロール・自動保存表示）＆ゆっくり読み上げボタン
+            // 2. 接続ステータス＆参加者リーチ・ビンゴ集計バー
+            connectionAndStatusBar
+
+            // 3. 準備用ツール（0球時は展開、1球目以降は自動で折りたたむ）
+            DisclosureGroup(
+                String(localized: "準備（景品・PR案内）"),
+                isExpanded: $showPrepTools
+            ) {
+                if viewModel.drawnNumbers.isEmpty && !AdMobManager.isProjectingOrMirroring() {
+                    PartyGoodsBannerCard {
+                        showPartyGoodsSheet = true
+                    }
+                    .padding(.top, 8)
+                } else {
+                    Button {
+                        showPartyGoodsSheet = true
+                    } label: {
+                        Label("ビンゴ景品・パーティーグッズを探す（PR）", systemImage: "gift.fill")
+                            .font(.caption.weight(.bold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 8)
+                    }
+                }
+            }
+            .font(.subheadline.weight(.bold))
+            .padding(12)
+            .background(Color(uiColor: .secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            // 4. 直近の出目履歴（横スクロール・自動保存表示）＆ゆっくり読み上げボタン
             recentHistorySection
 
-            // 4. 1〜75 マスターボード（B・I・N・G・O 列カラー対応）
+            // 5. 1〜75 マスターボード（B・I・N・G・O 列カラー対応）
             masterBoardSection
 
-            // 5. リセット＆過去ゲーム履歴ボタン
+            // 6. リセット＆過去ゲーム履歴ボタン
             footerActionsSection
         }
         .padding(.horizontal, 16)
         .padding(.top, viewModel.toastMessage != nil ? 68 : 12)
         .padding(.bottom, 20)
+        .onChange(of: viewModel.drawnNumbers.count) { count in
+            if count == 1 {
+                showPrepTools = false
+            } else if count == 0 {
+                showPrepTools = true
+            }
+        }
     }
 
     private var connectionAndStatusBar: some View {

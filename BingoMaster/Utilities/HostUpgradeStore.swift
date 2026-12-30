@@ -146,6 +146,16 @@ final class HostUpgradeStore: ObservableObject {
         return now < expiresAt
     }
 
+    /// 72時間イベントパスの残り秒数（Pro購入済み・期限切れ・未購入時は nil）
+    var eventPassRemaining: TimeInterval? {
+        eventPassRemaining(at: Date())
+    }
+
+    func eventPassRemaining(at now: Date) -> TimeInterval? {
+        guard !hasPro, isAdFree(at: now), let expiresAt = eventPassExpiresAt else { return nil }
+        return max(0, expiresAt.timeIntervalSince(now))
+    }
+
     /// 司会者イベント演出機能（イベント名・大画面テーマ・100枚PDF・景品割当）が利用可能か
     var hasActiveEventPerks: Bool {
         hasActiveEventPerks(at: Date())

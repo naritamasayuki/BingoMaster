@@ -1171,6 +1171,26 @@ final class BingoMasterTests: XCTestCase {
         let next = speaker.interjection(for: AnnounceContext(reachCount: 2, bingoCount: 1), drawn: 20)
         XCTAssertNotNil(next)
     }
+
+    @MainActor
+    func testEventPassRemainingReturnsExpectedDuration() {
+        let suiteName = "BingoMasterTests.PassRemaining.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            return XCTFail("UserDefaults の作成に失敗")
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let store = HostUpgradeStore(defaults: defaults, startListening: false)
+        store.applyEntitlementStateForTesting(
+            hasPro: false,
+            eventPassExpiresAt: base.addingTimeInterval(5 * 3600),
+            eventPassPurchasedAt: base.addingTimeInterval(-67 * 3600)
+        )
+        let remaining = store.eventPassRemaining(at: base)
+        XCTAssertEqual(remaining, 5 * 3600)
+        XCTAssertNil(store.eventPassRemaining(at: base.addingTimeInterval(6 * 3600)))
+    }
 }
 
 private final class MockFormSubmitURLProtocol: URLProtocol, @unchecked Sendable {

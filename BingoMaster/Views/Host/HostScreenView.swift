@@ -1544,8 +1544,15 @@ private struct HostInviteQRSheetView: View {
     private let context = CIContext()
     private let filter = CIFilter.qrCodeGenerator()
 
+    private var qrTargetURL: String {
+        if roomCode.count == 4, roomCode.allSatisfy(\.isNumber) {
+            return "https://naritamasayuki.github.io/BingoMaster/join/?room=\(roomCode)"
+        }
+        return appStoreURL.absoluteString
+    }
+
     private var qrImage: UIImage? {
-        filter.message = Data(appStoreURL.absoluteString.utf8)
+        filter.message = Data(qrTargetURL.utf8)
         filter.correctionLevel = "M"
         guard let outputImage = filter.outputImage else { return nil }
         let transformed = outputImage.transformed(by: CGAffineTransform(scaleX: 10, y: 10))

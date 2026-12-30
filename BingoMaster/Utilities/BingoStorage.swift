@@ -6,17 +6,23 @@ struct PastGameRecord: Identifiable, Codable, Equatable {
     let savedAt: Date
     let drawnNumbers: [Int]
     let players: [PlayerToHostPayload]
+    let bingoRanking: [String]
+    let prizeSnapshot: [String]
 
     init(
         id: UUID = UUID(),
         savedAt: Date = Date(),
         drawnNumbers: [Int],
-        players: [PlayerToHostPayload] = []
+        players: [PlayerToHostPayload] = [],
+        bingoRanking: [String] = [],
+        prizeSnapshot: [String] = []
     ) {
         self.id = id
         self.savedAt = savedAt
         self.drawnNumbers = drawnNumbers
         self.players = players
+        self.bingoRanking = bingoRanking
+        self.prizeSnapshot = prizeSnapshot
     }
 
     enum CodingKeys: String, CodingKey {
@@ -24,6 +30,8 @@ struct PastGameRecord: Identifiable, Codable, Equatable {
         case savedAt
         case drawnNumbers
         case players
+        case bingoRanking
+        case prizeSnapshot
     }
 
     init(from decoder: Decoder) throws {
@@ -32,6 +40,8 @@ struct PastGameRecord: Identifiable, Codable, Equatable {
         self.savedAt = try container.decode(Date.self, forKey: .savedAt)
         self.drawnNumbers = try container.decode([Int].self, forKey: .drawnNumbers)
         self.players = try container.decodeIfPresent([PlayerToHostPayload].self, forKey: .players) ?? []
+        self.bingoRanking = try container.decodeIfPresent([String].self, forKey: .bingoRanking) ?? []
+        self.prizeSnapshot = try container.decodeIfPresent([String].self, forKey: .prizeSnapshot) ?? []
     }
 
     var formattedDate: String {
@@ -420,21 +430,48 @@ enum BingoStorage {
         UserDefaults.standard.string(forKey: hostSpinDurationModeKey)
     }
 
-    static func archiveGameHistory(_ drawnNumbers: [Int], players: [PlayerToHostPayload]) {
-        guard !drawnNumbers.isEmpty || !players.isEmpty else { return }
+    static func archiveGameHistory(
+        _ drawnNumbers: [Int],
+        players: [PlayerToHostPayload],
+        bingoRanking: [String] = [],
+        prizeSnapshot: [String] = []
+    ) {
+        guard !drawnNumbers.isEmpty || !players.isEmpty || !bingoRanking.isEmpty else { return }
         var history = loadPastGameHistory()
         let sortedPlayers = players.sorted { $0.playerName < $1.playerName }
         let record = PastGameRecord(
             id: UUID(),
             savedAt: Date(),
             drawnNumbers: drawnNumbers,
-            players: sortedPlayers
+            players: sortedPlayers,
+            bingoRanking: bingoRanking,
+            prizeSnapshot: prizeSnapshot
         )
         history.insert(record, at: 0)
         if history.count > maxHistoryCount {
             history = Array(history.prefix(maxHistoryCount))
         }
         saveCodable(history, forKey: hostPastGameHistoryKey)
+    }
+
+    private static let pendingRoomCodeKey = "bingo_pending_join_room_code_v1"
+
+    /// QRディープリンクで受け取った4桁ルームコードを一時保存する
+    static func savePendingRoomCode(_ code: String) {
+        let digits = code.filter(\.isNumber)
+        guard digits.count == 4 else { return }
+        UserDefaults.standard.set(digits, forKey: pendingRoomCodeKey)
+    }
+
+    static func loadPendingRoomCode() -> String? {
+        guard let saved = UserDefaults.standard.string(forKey: pendingRoomCodeKey), saved.count == 4 else {
+            return nil
+        }
+        return saved
+    }
+
+    static func clearPendingRoomCode() {
+        UserDefaults.standard.removeObject(forKey: pendingRoomCodeKey)
     }
 
     static func loadPastGameHistory() -> [PastGameRecord] {

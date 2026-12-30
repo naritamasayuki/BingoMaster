@@ -36,6 +36,19 @@
 	<string>ca-app-pub-4261439423960578~7154869508</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.naritamasayuki.bingomaster.join</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>bingomaster</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.entertainment</string>
 	<key>SKAdNetworkItems</key>

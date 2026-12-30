@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ビンゴマスターに参加する</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI", sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1d4ed8, #4f46e5);
+      color: #fff;
+      padding: 24px;
+      box-sizing: border-box;
+    }
+    .card {
+      max-width: 420px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(12px);
+      border-radius: 24px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    h1 { font-size: 24px; margin: 0 0 8px; }
+    .room {
+      display: inline-block;
+      margin: 12px 0 20px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      font-weight: 700;
+      font-size: 16px;
+      text-decoration: none;
+      margin-top: 12px;
+      box-sizing: border-box;
+    }
+    .btn-primary { background: #fff; color: #1d4ed8; }
+    .btn-secondary { background: rgba(255, 255, 255, 0.22); color: #fff; }
+    p { font-size: 14px; line-height: 1.6; opacity: 0.92; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>ビンゴマスター</h1>
+    <p>司会者のビンゴ大会へ参加します</p>
+    <div id="roomBadge" class="room" style="display:none;"></div>
+    <a id="openAppBtn" class="btn btn-primary" href="bingomaster://join">アプリを開いて参加</a>
+    <a class="btn btn-secondary" href="https://apps.apple.com/jp/app/id6837661914">App Storeで入手（無料）</a>
+    <p style="margin-top:16px; font-size:12px;">※すでにアプリをお持ちの方は上のボタンから直接ルームへ入れます。</p>
+  </div>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const room = (params.get("room") || "").replace(/\D/g, "").slice(0, 4);
+    const openBtn = document.getElementById("openAppBtn");
+    const badge = document.getElementById("roomBadge");
+    if (room.length === 4) {
+      badge.textContent = "ルームコード: " + room;
+      badge.style.display = "inline-block";
+      const schemeURL = "bingomaster://join?room=" + encodeURIComponent(room);
+      openBtn.href = schemeURL;
+      setTimeout(() => { window.location.href = schemeURL; }, 250);
+    }
+  </script>
+</body>
+</html>

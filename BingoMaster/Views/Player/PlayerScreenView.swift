@@ -16,6 +16,7 @@ struct PlayerScreenView: View {
     @State private var showPastHistorySheet: Bool = false
     @State private var showBugReportSheet: Bool = false
     @State private var showLeaveGameAlert: Bool = false
+    @State private var savedBrightness: CGFloat = UIScreen.main.brightness
     @FocusState private var isRoomCodeFocused: Bool
 
     var body: some View {
@@ -49,6 +50,27 @@ struct PlayerScreenView: View {
                     // 4. リーチ / ビンゴ達成バナー
                     if let bannerText = viewModel.celebrationBannerText {
                         celebrationBanner(text: bannerText, isBingo: viewModel.evaluation.status == .bingo)
+                    }
+
+                    if viewModel.isHostSpinning {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                                .tint(.white)
+                            Text("司会者が抽選中…ドキドキ！")
+                                .font(.subheadline.weight(.black))
+                                .foregroundStyle(.white)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(
+                            LinearGradient(
+                                colors: [.orange, .pink],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .transition(.scale.combined(with: .opacity))
                     }
 
                     // 5. 5×5 デジタルビンゴカード
@@ -181,6 +203,103 @@ struct PlayerScreenView: View {
                 connectedPeerCount: syncManager.connectedPeerNames.count
             )
         }
+        .fullScreenCover(isPresented: $viewModel.showBingoShowcase) {
+            bingoShowcaseCoverView
+        }
+    }
+
+    private var bingoShowcaseCoverView: some View {
+        ZStack {
+            LinearGradient(
+                colors: [.pink, .purple, .orange],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+
+            if !reduceMotion {
+                ConfettiOverlayView()
+                    .allowsHitTesting(false)
+                    .ignoresSafeArea()
+            }
+
+            VStack(spacing: 20) {
+                Text("BINGO!")
+                    .font(.system(size: 84, weight: .black, design: .rounded))
+                    .minimumScaleFactor(0.4)
+
+                Text(viewModel.playerName)
+                    .font(.system(size: 42, weight: .heavy, design: .rounded))
+                    .minimumScaleFactor(0.4)
+                    .multilineTextAlignment(.center)
+
+                Label(
+                    viewModel.hostConfirmedRank.map { String(localized: "司会者が確認しました（\($0)位）") }
+                        ?? String(localized: "司会者の確認待ち…"),
+                    systemImage: viewModel.hostConfirmedRank == nil ? "hourglass" : "checkmark.seal.fill"
+                )
+                .font(.title3.weight(.bold))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .background(viewModel.hostConfirmedRank == nil ? Color.white.opacity(0.18) : Color.green.opacity(0.85))
+                .clipShape(Capsule())
+
+                if let renderedImage = renderBingoCardShareImage() {
+                    ShareLink(
+                        item: Image(uiImage: renderedImage),
+                        preview: SharePreview("BINGO!", image: Image(uiImage: renderedImage))
+                    ) {
+                        Label("カード画像をシェア", systemImage: "square.and.arrow.up")
+                            .font(.headline.weight(.bold))
+                            .padding(.horizontal, 24)
+                            .padding(.vertical, 12)
+                            .background(Color.white)
+                            .foregroundStyle(Color.pink)
+                            .clipShape(Capsule())
+                    }
+                }
+
+                Button {
+                    viewModel.showBingoShowcase = false
+                } label: {
+                    Text("カードに戻る")
+                        .font(.subheadline.weight(.bold))
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 10)
+                        .background(Color.white.opacity(0.22))
+                        .clipShape(Capsule())
+                }
+                .padding(.top, 6)
+            }
+            .foregroundStyle(.white)
+            .padding(24)
+        }
+        .onAppear {
+            savedBrightness = UIScreen.main.brightness
+            UIScreen.main.brightness = 1.0
+        }
+        .onDisappear {
+            UIScreen.main.brightness = savedBrightness
+        }
+    }
+
+    @MainActor
+    private func renderBingoCardShareImage() -> UIImage? {
+        let shareCard = VStack(spacing: 12) {
+            Text("BINGO! - \(viewModel.playerName)")
+                .font(.title2.weight(.black))
+                .foregroundStyle(.pink)
+            bingoCardGridSection
+            Text("ビンゴマスター")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+        }
+        .padding(20)
+        .frame(width: 360)
+        .background(Color.white)
+        let renderer = ImageRenderer(content: shareCard)
+        renderer.scale = 2.0
+        return renderer.uiImage
     }
 
     // MARK: - サブビュー構成

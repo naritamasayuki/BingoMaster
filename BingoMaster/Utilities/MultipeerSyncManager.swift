@@ -11,6 +11,8 @@ protocol BingoSyncManaging: AnyObject {
     var connectedPeerNames: [String] { get }
     var isActive: Bool { get }
     var preferredHostID: String? { get set }
+    /// QRディープリンクで指定された優先ルームコード（一致する司会者のみ自動接続）
+    var preferredRoomCode: String? { get set }
 
     var onPeerConnectedToHost: ((MCPeerID) -> Void)? { get set }
     var onPeerConnectedToPlayer: ((MCPeerID) -> Void)? { get set }
@@ -83,6 +85,8 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
 
     /// 参加者がゲーム中にロックしている司会者ID（自動再接続時に別の司会者へつながらないよう照合する）
     var preferredHostID: String?
+    /// QRディープリンクで指定された優先ルームコード（一致する司会者のみ自動接続）
+    var preferredRoomCode: String?
     /// 現在広告している満員状態（変化した時だけ advertiser を張り直す）
     private var advertisedIsFull: Bool = false
 
@@ -305,6 +309,9 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
                 return discoveredHosts[0]
             }
             return nil
+        }
+        if let preferredCode = preferredRoomCode, preferredCode.count == 4 {
+            return discoveredHosts.first(where: { $0.roomCode == preferredCode && !$0.isFull })
         }
         // ゲーム外は「見つかった司会者が1台だけ、かつ満員でない」時だけ自動接続する
         guard discoveredHosts.count == 1, !discoveredHosts[0].isFull else { return nil }

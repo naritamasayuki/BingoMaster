@@ -70,6 +70,18 @@ struct RoleSelectionView: View {
         .sheet(isPresented: $showPartyGoodsSheet) {
             PartyGoodsSheetView()
         }
+        .onOpenURL { url in
+            guard url.scheme == "bingomaster" || url.host?.hasSuffix("github.io") == true,
+                  let room = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                      .queryItems?.first(where: { $0.name == "room" })?.value,
+                  room.count == 4,
+                  room.allSatisfy(\.isNumber) else { return }
+            BingoStorage.savePendingRoomCode(room)
+            syncManager.preferredRoomCode = room
+            if selectedRole != .player {
+                requestEnterRole(.player)
+            }
+        }
         .alert("ローカルネットワークの許可について", isPresented: $showLocalNetworkGuideAlert) {
             Button("つぎへ（はじめる）") {
                 BingoStorage.markLocalNetworkGuideSeen()
@@ -371,6 +383,7 @@ struct RoleSelectionView: View {
     private func enterPlayerMode() {
         BingoStorage.saveActiveRole("player")
         BingoSoundPlayer.shared.configureForRole(false)
+        syncManager.preferredRoomCode = BingoStorage.loadPendingRoomCode()
         syncManager.startBrowsing()
         let vm = PlayerViewModel(syncManager: syncManager)
         self.playerViewModel = vm

@@ -110,6 +110,7 @@ final class MockBingoSyncManager: BingoSyncManaging {
     var connectedPeerNames: [String] = []
     var isActive: Bool = false
     var preferredHostID: String?
+    var preferredRoomCode: String?
     private(set) var disconnectCurrentHostCount = 0
 
     var onPeerConnectedToHost: ((MCPeerID) -> Void)?
@@ -1127,6 +1128,48 @@ final class BingoMasterTests: XCTestCase {
         XCTAssertTrue(hostVM.drawnNumbers.isEmpty)
         XCTAssertTrue(hostVM.playerStatuses.isEmpty)
         XCTAssertTrue(hostVM.pastGameHistory.isEmpty, "リハーサル終了時は履歴に保存しないこと")
+    }
+
+    @MainActor
+    func testSpinStartedAndConfirmedBingoRankSync() {
+        let storage = InMemoryBingoStorage()
+        let sync = MockBingoSyncManager()
+        let playerVM = PlayerViewModel(syncManager: sync, storage: storage, audioPlayer: MockBingoAudioPlayer())
+
+        playerVM.handleReceivedHostPayload(HostToPlayerPayload(
+            action: .spinStarted,
+            hostID: "HOST-1",
+            gameSessionID: "S-1",
+            latestNumber: nil,
+            drawnNumbers: [],
+            lockedPlayerCards: [:]
+        ))
+        XCTAssertTrue(playerVM.isHostSpinning)
+
+        playerVM.handleReceivedHostPayload(HostToPlayerPayload(
+            action: .drawNumber,
+            hostID: "HOST-1",
+            gameSessionID: "S-1",
+            latestNumber: 7,
+            drawnNumbers: [7],
+            lockedPlayerCards: [:],
+            confirmedBingoRanks: [playerVM.playerID: 2]
+        ))
+        XCTAssertFalse(playerVM.isHostSpinning)
+        XCTAssertEqual(playerVM.hostConfirmedRank, 2)
+    }
+
+    @MainActor
+    func testSpeakerContextualInterjectionRespectsInterval() {
+        let speaker = BingoSpeaker.shared
+        let first = speaker.interjection(for: AnnounceContext(reachCount: 3, bingoCount: 0), drawn: 10)
+        XCTAssertNotNil(first)
+        // 間隔8球未満では連続して発話しないこと
+        let tooSoon = speaker.interjection(for: AnnounceContext(reachCount: 4, bingoCount: 0), drawn: 15)
+        XCTAssertNil(tooSoon)
+        // 8球以上空けば状況に応じた合いの手を返すこと
+        let next = speaker.interjection(for: AnnounceContext(reachCount: 2, bingoCount: 1), drawn: 20)
+        XCTAssertNotNil(next)
     }
 }
 

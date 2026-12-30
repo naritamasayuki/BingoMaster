@@ -188,6 +188,16 @@ final class HostViewModel: ObservableObject {
         !isSpinning && !remainingNumbers.isEmpty
     }
 
+    /// 司会者側で検算・確定したビンゴ順位マップ（参加者画面の確認OK表示用）
+    private var confirmedBingoRanksMap: [String: Int]? {
+        guard !bingoOrder.isEmpty else { return nil }
+        var map: [String: Int] = [:]
+        for (idx, id) in bingoOrder.enumerated() {
+            map[id] = idx + 1
+        }
+        return map
+    }
+
     /// ビンゴ達成順（先着順に playerKey を記録し、景品の 1位・2位・3位 判定に使う）
     @Published private(set) var bingoOrder: [String] = [] {
         didSet {
@@ -472,6 +482,18 @@ final class HostViewModel: ObservableObject {
             if spinDurationMode != .short {
                 self.audioPlayer.playDrumRoll(duration: 2.2)
             }
+            // 参加者端末にも「抽選中…」演出を同期配信（旧版は未知アクションを無視）
+            self.syncManager.sendHostPayload(
+                HostToPlayerPayload(
+                    action: .spinStarted,
+                    hostID: self.hostID,
+                    gameSessionID: self.gameSessionID,
+                    latestNumber: nil,
+                    drawnNumbers: self.drawnNumbers,
+                    lockedPlayerCards: [:],
+                    confirmedBingoRanks: self.confirmedBingoRanksMap
+                )
+            )
             for interval in intervals {
                 if Task.isCancelled {
                     self.audioPlayer.stopDrumRoll()
@@ -526,7 +548,8 @@ final class HostViewModel: ObservableObject {
             gameSessionID: gameSessionID,
             latestNumber: finalNumber,
             drawnNumbers: drawnNumbers,
-            lockedPlayerCards: registeredPlayerCards
+            lockedPlayerCards: registeredPlayerCards,
+            confirmedBingoRanks: confirmedBingoRanksMap
         )
         syncManager.sendHostPayload(payload)
 
@@ -534,10 +557,13 @@ final class HostViewModel: ObservableObject {
             updateRehearsalPlayers()
         }
 
+        let reachCount = playerStatuses.values.filter { $0.status == .reach }.count
+        let context = AnnounceContext(reachCount: reachCount, bingoCount: bingoOrder.count)
         if isVoiceAnnouncementEnabled,
            let assistMessage = speaker.speakDrawnNumber(
                finalNumber,
-               totalDrawnCount: drawnNumbers.count
+               totalDrawnCount: drawnNumbers.count,
+               context: context
            ) {
             showToast("🎤 \(assistMessage)", isCelebration: false)
         }

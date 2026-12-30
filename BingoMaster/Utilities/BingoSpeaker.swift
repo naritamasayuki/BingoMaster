@@ -3,11 +3,17 @@ import Foundation
 
 /// 多言語音声読み上げ機能の抽象プロトコル。
 /// テスト実行時に AVSpeechSynthesizer を起動せず読み上げ呼び出し履歴を検証できるようにするため定義している。
+struct AnnounceContext: Equatable, Sendable {
+    let reachCount: Int
+    let bingoCount: Int
+}
+
 @MainActor
 protocol BingoSpeechProviding: AnyObject {
     var isSpeaking: Bool { get }
     func formattedPhrase(for number: Int) -> String
     @discardableResult func speakDrawnNumber(_ number: Int, totalDrawnCount: Int) -> String?
+    @discardableResult func speakDrawnNumber(_ number: Int, totalDrawnCount: Int, context: AnnounceContext?) -> String?
     func speakPlayerStatus(playerName: String, status: PlayerToHostPayload.PlayerStatus)
     func speakHistory(_ drawnNumbers: [Int])
     func stopSpeaking()
@@ -15,6 +21,11 @@ protocol BingoSpeechProviding: AnyObject {
 }
 
 extension BingoSpeechProviding {
+    @discardableResult
+    func speakDrawnNumber(_ number: Int, totalDrawnCount: Int, context: AnnounceContext?) -> String? {
+        speakDrawnNumber(number, totalDrawnCount: totalDrawnCount)
+    }
+
     func speakCelebration(name: String, rank: Int?, prize: String?) {
         speakPlayerStatus(playerName: name, status: .bingo)
     }
@@ -86,8 +97,36 @@ final class BingoSpeaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
         return String(localized: "\(column.rawValue)の、\(number)番")
     }
 
+    private var lastInterjectionAt: Int = 0
+
+    /// 会場状況（リーチ・ビンゴ人数）に応じた合いの手を、最低8球以上の間隔を空けて返す
+    func interjection(for context: AnnounceContext?, drawn: Int) -> String? {
+        guard drawn >= 5, drawn - lastInterjectionAt >= 8 else { return nil }
+        guard let ctx = context else { return nil }
+        let line: String?
+        switch (ctx.reachCount, ctx.bingoCount) {
+        case (let r, 0) where r >= 3:
+            line = String(localized: "リーチが\(r)人！そろそろ最初のビンゴが出そうです！")
+        case (_, let b) where b > 0:
+            line = String(localized: "\(b + 1)人目のビンゴは誰でしょう？")
+        case (0, 0) where drawn >= 12:
+            line = String(localized: "まだリーチの人はいません。ここからです！")
+        default:
+            line = nil
+        }
+        if line != nil {
+            lastInterjectionAt = drawn
+        }
+        return line
+    }
+
     @discardableResult
     func speakDrawnNumber(_ number: Int, totalDrawnCount: Int) -> String? {
+        speakDrawnNumber(number, totalDrawnCount: totalDrawnCount, context: nil)
+    }
+
+    @discardableResult
+    func speakDrawnNumber(_ number: Int, totalDrawnCount: Int, context: AnnounceContext?) -> String? {
         guard (1...75).contains(number) else {
             BingoLogger.logWarning(BingoLogger.speech, context: "範囲外の抽選番号(\(number))の読み上げ要求を無視しました")
             return nil
@@ -104,12 +143,10 @@ final class BingoSpeaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
         synthesizer.speak(firstUtterance)
         synthesizer.speak(secondUtterance)
 
-        if totalDrawnCount >= 5 && Double.random(in: 0..<1) < 0.40 {
-            if let interjection = interjectionPhrases.randomElement() {
-                let assistUtterance = makeUtterance(text: interjection, rate: 0.50, pitch: 1.08, postDelay: 0.2)
-                synthesizer.speak(assistUtterance)
-                return interjection
-            }
+        if let interjection = interjection(for: context, drawn: totalDrawnCount) {
+            let assistUtterance = makeUtterance(text: interjection, rate: 0.50, pitch: 1.08, postDelay: 0.2)
+            synthesizer.speak(assistUtterance)
+            return interjection
         }
 
         return nil

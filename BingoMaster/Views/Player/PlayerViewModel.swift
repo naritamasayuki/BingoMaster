@@ -49,6 +49,13 @@ final class PlayerViewModel: ObservableObject {
     @Published var celebrationBannerText: String?
     @Published var showConfetti: Bool = false
 
+    /// 司会者が抽選中かどうか（spinStarted / drawNumber 同期）
+    @Published private(set) var isHostSpinning: Bool = false
+    /// 司会者側で検算・確定した自分のビンゴ順位（確認済み表示用）
+    @Published private(set) var hostConfirmedRank: Int?
+    /// 参加者ビンゴ時の全画面「見せる画面」表示フラグ
+    @Published var showBingoShowcase: Bool = false
+
     /// 司会者からリセット通知を受信した際のアラート
     @Published var showHostResetNoticeAlert: Bool = false
 
@@ -199,7 +206,15 @@ final class PlayerViewModel: ObservableObject {
         }
 
         switch payload.action {
+        case .spinStarted:
+            isHostSpinning = true
+            return
+
         case .drawNumber:
+            isHostSpinning = false
+            if let ranks = payload.confirmedBingoRanks {
+                hostConfirmedRank = ranks[playerID] ?? ranks[playerName]
+            }
             // 司会者側でリセットされ新しいゲームセッションに切り替わった場合は、出目の有無に関わらずカードを配り直す（旧ゲームの穴残りによる偽ビンゴを防止）
             if let knownSessionID = currentGameSessionID,
                !payload.gameSessionID.isEmpty,
@@ -258,6 +273,9 @@ final class PlayerViewModel: ObservableObject {
         latestDrawnNumber = nil
         celebrationBannerText = nil
         showConfetti = false
+        isHostSpinning = false
+        hostConfirmedRank = nil
+        showBingoShowcase = false
 
         let freshCells = BingoLogic.generateCard()
         cardCells = freshCells
@@ -403,6 +421,9 @@ final class PlayerViewModel: ObservableObject {
         storage.savePlayerDrawnNumbers([])
         celebrationBannerText = nil
         showConfetti = false
+        isHostSpinning = false
+        hostConfirmedRank = nil
+        showBingoShowcase = false
 
         let freshCells = BingoLogic.generateCard()
         cardCells = freshCells
@@ -439,6 +460,7 @@ final class PlayerViewModel: ObservableObject {
             audioPlayer.playBingoEffect()
             celebrationBannerText = String(localized: "🎊 ビンゴ達成！（\(newEvaluation.bingoLineCount)ライン）🎊")
             showConfetti = true
+            showBingoShowcase = true
             didAchieveBingoInCurrentGame = true
         } else if didAchieveNewReach {
             audioPlayer.playReachEffect()

@@ -5,6 +5,7 @@ struct HostToPlayerPayload: Codable {
     enum ActionType: String, Codable {
         case drawNumber   // 新しい数字が引かれた（または途中参加・再接続時の状態同期）
         case resetGame    // 司会者がゲームをリセットした（この時のみ参加者のカードが新規配布される）
+        case spinStarted  // 司会者が抽選ルーレット／ドラムロールを開始した（全員同時ワクワク演出用）
     }
     let action: ActionType
     let hostID: String                        // 本物の司会者端末の固有ID（偽ホストによる不正リセット・不正配信防止用）
@@ -12,6 +13,7 @@ struct HostToPlayerPayload: Codable {
     let latestNumber: Int?                    // 直近に引かれた番号
     let drawnNumbers: [Int]                   // これまでに引かれた全番号リスト（順番保持）
     let lockedPlayerCards: [String: [Int]]    // 司会者側でロック保存された参加者IDごとの5×5カード数字配列（不正変更防止用）
+    let confirmedBingoRanks: [String: Int]?   // 司会者が検算・確定したビンゴ順位マップ（playerID ➔ 順位）
 
     init(
         action: ActionType,
@@ -19,7 +21,8 @@ struct HostToPlayerPayload: Codable {
         gameSessionID: String,
         latestNumber: Int?,
         drawnNumbers: [Int],
-        lockedPlayerCards: [String: [Int]] = [:]
+        lockedPlayerCards: [String: [Int]] = [:],
+        confirmedBingoRanks: [String: Int]? = nil
     ) {
         self.action = action
         self.hostID = hostID
@@ -27,6 +30,7 @@ struct HostToPlayerPayload: Codable {
         self.latestNumber = latestNumber
         self.drawnNumbers = drawnNumbers
         self.lockedPlayerCards = lockedPlayerCards
+        self.confirmedBingoRanks = confirmedBingoRanks
     }
 
     enum CodingKeys: String, CodingKey {
@@ -36,6 +40,7 @@ struct HostToPlayerPayload: Codable {
         case latestNumber
         case drawnNumbers
         case lockedPlayerCards
+        case confirmedBingoRanks
     }
 
     init(from decoder: Decoder) throws {
@@ -46,6 +51,7 @@ struct HostToPlayerPayload: Codable {
         self.latestNumber = try container.decodeIfPresent(Int.self, forKey: .latestNumber)
         self.drawnNumbers = try container.decodeIfPresent([Int].self, forKey: .drawnNumbers) ?? []
         self.lockedPlayerCards = try container.decodeIfPresent([String: [Int]].self, forKey: .lockedPlayerCards) ?? [:]
+        self.confirmedBingoRanks = try container.decodeIfPresent([String: Int].self, forKey: .confirmedBingoRanks)
     }
 }
 

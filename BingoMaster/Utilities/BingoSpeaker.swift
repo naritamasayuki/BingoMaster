@@ -11,6 +11,13 @@ protocol BingoSpeechProviding: AnyObject {
     func speakPlayerStatus(playerName: String, status: PlayerToHostPayload.PlayerStatus)
     func speakHistory(_ drawnNumbers: [Int])
     func stopSpeaking()
+    func speakCelebration(name: String, rank: Int?, prize: String?)
+}
+
+extension BingoSpeechProviding {
+    func speakCelebration(name: String, rank: Int?, prize: String?) {
+        speakPlayerStatus(playerName: name, status: .bingo)
+    }
 }
 
 @MainActor
@@ -131,6 +138,21 @@ final class BingoSpeaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
         }
 
         let utterance = makeUtterance(text: announcement, rate: 0.50, pitch: 1.12, postDelay: 0.25)
+        synthesizer.speak(utterance)
+    }
+
+    /// ビンゴ達成時の大画面お祝いアナウンス（順位・名前・景品）を読み上げる
+    func speakCelebration(name: String, rank: Int?, prize: String?) {
+        let spokenName = Self.sanitizedSpokenName(from: name)
+        var parts: [String] = []
+        if let rank {
+            parts.append(String(localized: "\(rank)位、"))
+        }
+        parts.append(String(localized: "\(spokenName)さん、ビンゴです！"))
+        if let prize, !prize.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            parts.append(String(localized: "景品は、\(prize)！"))
+        }
+        let utterance = makeUtterance(text: parts.joined(), rate: 0.49, pitch: 1.14, postDelay: 0.25)
         synthesizer.speak(utterance)
     }
 

@@ -818,7 +818,7 @@ private struct BingoCellButtonView: View {
 }
 
 // MARK: - 紙吹雪エフェクト（標準SwiftUIのみで実装）
-private struct ConfettiOverlayView: View {
+struct ConfettiOverlayView: View {
     @State private var animate = false
 
     private let colors: [Color] = [.pink, .yellow, .blue, .green, .orange, .purple]

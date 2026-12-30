@@ -68,6 +68,7 @@ protocol BingoStorageProviding {
     func loadHostBingoOrder() -> [String]
     func clearHostData()
     func loadOrCreateHostID() -> String
+    func loadOrCreatePaperCardSeed() -> UInt64
     func loadOrCreateHostGameSessionID() -> String
     @discardableResult func regenerateHostGameSessionID() -> String
     func saveHostSpinDurationMode(_ rawValue: String)
@@ -118,6 +119,7 @@ struct DefaultBingoStorage: BingoStorageProviding {
     func loadHostBingoOrder() -> [String] { BingoStorage.loadHostBingoOrder() }
     func clearHostData() { BingoStorage.clearHostData() }
     func loadOrCreateHostID() -> String { BingoStorage.loadOrCreateHostID() }
+    func loadOrCreatePaperCardSeed() -> UInt64 { BingoStorage.loadOrCreatePaperCardSeed() }
     func loadOrCreateHostGameSessionID() -> String { BingoStorage.loadOrCreateHostGameSessionID() }
     @discardableResult func regenerateHostGameSessionID() -> String { BingoStorage.regenerateHostGameSessionID() }
     func saveHostSpinDurationMode(_ rawValue: String) { BingoStorage.saveHostSpinDurationMode(rawValue) }
@@ -378,6 +380,20 @@ enum BingoStorage {
             saveToKeychain(data: data, account: hostIDKey)
         }
         return newID
+    }
+
+    private static let paperCardSeedKey = "bingo_host_paper_card_seed_v1"
+
+    /// 印刷用PDFカードの通し番号検算に使うイベント固有シード値を返す（リセット後も保持する）
+    static func loadOrCreatePaperCardSeed() -> UInt64 {
+        let existing = UserDefaults.standard.string(forKey: paperCardSeedKey)
+        if let existing, let parsed = UInt64(existing), parsed != 0 {
+            return parsed
+        }
+        var newSeed = UInt64.random(in: 1...UInt64.max)
+        if newSeed == 0 { newSeed = 1 }
+        UserDefaults.standard.set(String(newSeed), forKey: paperCardSeedKey)
+        return newSeed
     }
 
     static func loadOrCreateHostGameSessionID() -> String {

@@ -59,6 +59,8 @@ final class InMemoryBingoStorage: BingoStorageProviding {
         )
     }
     func loadPastGameHistory() -> [PastGameRecord] { pastGameHistory }
+    var paperCardSeed: UInt64 = 123_456_789
+    func loadOrCreatePaperCardSeed() -> UInt64 { paperCardSeed }
 
     func loadOrCreatePlayerID() -> String { playerID }
     func savePlayerCardCells(_ cells: [BingoCardCell]) { playerCardCells = cells }
@@ -1073,6 +1075,58 @@ final class BingoMasterTests: XCTestCase {
         )
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: String])
         XCTAssertEqual(json["_honey"], "")
+    }
+
+    @MainActor
+    func testPaperCardVerificationDeterministicSeedAndRankRegistration() {
+        let storage = InMemoryBingoStorage()
+        storage.paperCardSeed = 987_654_321
+        let sync = MockBingoSyncManager()
+        let hostVM = HostViewModel(syncManager: sync, storage: storage, audioPlayer: MockBingoAudioPlayer())
+        hostVM.isVoiceAnnouncementEnabled = false
+
+        let cardA = BingoLogic.paperCardNumbers(eventSeed: storage.paperCardSeed, serial: 23)
+        let cardB = BingoLogic.paperCardNumbers(eventSeed: storage.paperCardSeed, serial: 23)
+        XCTAssertEqual(cardA, cardB, "同じシードと通し番号からは常に同じカードが再現されること")
+        XCTAssertTrue(BingoLogic.isValidCardNumbers(cardA))
+
+        // 中央行（10, 11, [12=FREE], 13, 14）をすべて抽選する
+        for num in [cardA[10], cardA[11], cardA[13], cardA[14]] {
+            hostVM.commitNextNumberDraw(forcedNumber: num)
+        }
+        let result = hostVM.verifyPaperCard(serial: 23)
+        XCTAssertEqual(result.evaluation.status, .bingo)
+        XCTAssertEqual(result.rank, 1)
+        XCTAssertEqual(hostVM.bingoOrder, ["paper-23"])
+        XCTAssertNotNil(hostVM.activeCelebration)
+    }
+
+    @MainActor
+    func testDrumRollWAVGenerationProducesValidRIFFHeader() {
+        let wav = BingoSoundPlayer.makeDrumRollWAV(duration: 0.5)
+        XCTAssertGreaterThan(wav.count, 44)
+        XCTAssertEqual(String(data: wav.prefix(4), encoding: .ascii), "RIFF")
+    }
+
+    @MainActor
+    func testRehearsalModePopulatesThreePlayersAndClearsWithoutArchiving() {
+        let storage = InMemoryBingoStorage()
+        let sync = MockBingoSyncManager()
+        let hostVM = HostViewModel(syncManager: sync, storage: storage, audioPlayer: MockBingoAudioPlayer())
+        hostVM.isVoiceAnnouncementEnabled = false
+
+        hostVM.startRehearsal()
+        XCTAssertTrue(hostVM.isRehearsal)
+        XCTAssertEqual(hostVM.playerStatuses.count, 3)
+
+        hostVM.commitNextNumberDraw()
+        XCTAssertEqual(hostVM.drawnNumbers.count, 1)
+
+        hostVM.endRehearsal()
+        XCTAssertFalse(hostVM.isRehearsal)
+        XCTAssertTrue(hostVM.drawnNumbers.isEmpty)
+        XCTAssertTrue(hostVM.playerStatuses.isEmpty)
+        XCTAssertTrue(hostVM.pastGameHistory.isEmpty, "リハーサル終了時は履歴に保存しないこと")
     }
 }
 

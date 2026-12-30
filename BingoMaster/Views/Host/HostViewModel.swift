@@ -109,6 +109,44 @@ final class HostViewModel: ObservableObject {
     @Published var toastMessage: String?
     @Published var toastIsCelebration: Bool = false
 
+    /// 大画面プロジェクター等で全画面表示するビンゴお祝いデータ
+    struct BingoCelebration: Identifiable, Equatable {
+        let id: UUID
+        let name: String
+        let rank: Int?
+        let prize: String?
+
+        init(id: UUID = UUID(), name: String, rank: Int?, prize: String?) {
+            self.id = id
+            self.name = name
+            self.rank = rank
+            self.prize = prize
+        }
+    }
+    @Published var activeCelebration: BingoCelebration?
+
+    /// 景品をすべて払い出した時の終了案内アラート表示フラグ
+    @Published var showAllPrizesGivenAlert: Bool = false
+
+    /// 前日に1人で演出・流れをテストするリハーサルモード（終了時は履歴に残さず破棄）
+    @Published private(set) var isRehearsal: Bool = false
+    private var rehearsalCards: [String: [Int]] = [:]
+
+    /// 登録済み景品リストのうち、まだビンゴ当選者に割り当てられていない残数（未設定時は nil）
+    var remainingPrizeCount: Int? {
+        let prizes = HostUpgradeStore.shared.prizeListText
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !prizes.isEmpty else { return nil }
+        return max(0, prizes.count - bingoOrder.count)
+    }
+
+    /// 印刷用PDFカードの通し番号検算用シード値（リセット後も保持）
+    var paperCardSeed: UInt64 {
+        storage.loadOrCreatePaperCardSeed()
+    }
+
     /// 参加者ごとの最新ステータス一覧（変化があるたびに自動保存）
     @Published private(set) var playerStatuses: [String: PlayerToHostPayload] = [:] {
         didSet {
@@ -301,13 +339,22 @@ final class HostViewModel: ObservableObject {
             }
             let rank = bingoRank(for: playerKey)
             let rankPrefix = rank.map { String(localized: "\($0)位 ") } ?? ""
+            let prize = rank.flatMap { HostUpgradeStore.shared.prize(forRank: $0) }
             audioPlayer.playBingoEffect()
             if isAutoDrawActive {
                 stopAutoDraw()
             }
+            activeCelebration = BingoCelebration(
+                name: verifiedPayload.playerName,
+                rank: rank,
+                prize: prize
+            )
             showToast(String(localized: "🎊 \(rankPrefix)\(verifiedPayload.playerName)さんがビンゴ達成です！（司会者検算OK）"), isCelebration: true)
             if isVoiceAnnouncementEnabled {
-                speaker.speakPlayerStatus(playerName: verifiedPayload.playerName, status: .bingo)
+                speaker.speakCelebration(name: verifiedPayload.playerName, rank: rank, prize: prize)
+            }
+            if remainingPrizeCount == 0 {
+                showAllPrizesGivenAlert = true
             }
         case .reach:
             audioPlayer.playReachEffect()
@@ -422,17 +469,28 @@ final class HostViewModel: ObservableObject {
 
         spinTask?.cancel()
         spinTask = Task { @MainActor in
+            if spinDurationMode != .short {
+                self.audioPlayer.playDrumRoll(duration: 2.2)
+            }
             for interval in intervals {
-                if Task.isCancelled { return }
+                if Task.isCancelled {
+                    self.audioPlayer.stopDrumRoll()
+                    return
+                }
                 if let randomCandidate = candidates.randomElement() {
                     self.displayNumber = randomCandidate
-                    self.audioPlayer.playSpinTick()
+                    if self.spinDurationMode == .short {
+                        self.audioPlayer.playSpinTick()
+                    }
                 }
                 let nanoseconds = UInt64(interval * 1_000_000_000)
                 try? await Task.sleep(nanoseconds: nanoseconds)
             }
 
-            if Task.isCancelled { return }
+            if Task.isCancelled {
+                self.audioPlayer.stopDrumRoll()
+                return
+            }
 
             commitNextNumberDraw(from: candidates)
         }
@@ -459,6 +517,7 @@ final class HostViewModel: ObservableObject {
         isSpinning = false
         reverifyAllPlayersForCurrentDrawnNumbers()
 
+        audioPlayer.stopDrumRoll()
         audioPlayer.playNumberDecided()
 
         let payload = HostToPlayerPayload(
@@ -470,6 +529,10 @@ final class HostViewModel: ObservableObject {
             lockedPlayerCards: registeredPlayerCards
         )
         syncManager.sendHostPayload(payload)
+
+        if isRehearsal {
+            updateRehearsalPlayers()
+        }
 
         if isVoiceAnnouncementEnabled,
            let assistMessage = speaker.speakDrawnNumber(
@@ -592,6 +655,10 @@ final class HostViewModel: ObservableObject {
         registeredPlayerCards.removeAll()
         bingoOrder.removeAll()
         toastMessage = nil
+        activeCelebration = nil
+        showAllPrizesGivenAlert = false
+        isRehearsal = false
+        rehearsalCards.removeAll()
 
         storage.clearHostData()
         gameSessionID = storage.regenerateHostGameSessionID()
@@ -655,6 +722,124 @@ final class HostViewModel: ObservableObject {
         )
         syncManager.sendHostPayload(payload)
         showToast(String(localized: "📂 \(record.formattedDate) のゲーム履歴（\(record.drawnNumbers.count)球・参加者\(record.players.count)人）を復元しました"), isCelebration: false)
+    }
+
+    // MARK: - 紙カードの通し番号検算＆順位登録
+
+    struct PaperCardVerificationResult: Identifiable {
+        let id = UUID()
+        let serial: Int
+        let cells: [BingoCardCell]
+        let evaluation: BingoEvaluationResult
+        let rank: Int?
+        let prize: String?
+    }
+
+    /// 通し番号（No.1〜）から印刷用PDFのカードを再現して現在の出目で検算し、ビンゴ達成時は順位・景品へ登録する
+    @discardableResult
+    func verifyPaperCard(serial: Int, registerIfBingo: Bool = true) -> PaperCardVerificationResult {
+        let safeSerial = max(1, min(9999, serial))
+        let nums = BingoLogic.paperCardNumbers(eventSeed: paperCardSeed, serial: safeSerial)
+        let drawnSet = Set(drawnNumbers)
+        let punched = Set(nums.indices.filter { nums[$0] == 0 || drawnSet.contains(nums[$0]) })
+        let cells = BingoLogic.reconstructVerifiedCells(
+            cardNumbers: nums,
+            punchedIndices: punched,
+            hostDrawnNumbers: drawnNumbers
+        )
+        let evaluation = BingoLogic.evaluate(cells: cells)
+        let key = "paper-\(safeSerial)"
+        var rank: Int?
+        var prize: String?
+        if evaluation.status == .bingo, registerIfBingo {
+            let isNew = !bingoOrder.contains(key)
+            if isNew {
+                bingoOrder.append(key)
+            }
+            rank = bingoRank(for: key)
+            prize = rank.flatMap { HostUpgradeStore.shared.prize(forRank: $0) }
+            if isNew {
+                let displayName = String(localized: "紙カード No.\(safeSerial)")
+                audioPlayer.playBingoEffect()
+                if isAutoDrawActive { stopAutoDraw() }
+                activeCelebration = BingoCelebration(name: displayName, rank: rank, prize: prize)
+                if isVoiceAnnouncementEnabled {
+                    speaker.speakCelebration(name: displayName, rank: rank, prize: prize)
+                }
+                if remainingPrizeCount == 0 {
+                    showAllPrizesGivenAlert = true
+                }
+            }
+        }
+        return PaperCardVerificationResult(
+            serial: safeSerial,
+            cells: cells,
+            evaluation: evaluation,
+            rank: rank,
+            prize: prize
+        )
+    }
+
+    // MARK: - 1人リハーサルモード（仮想参加者3人）
+
+    func startRehearsal() {
+        guard !isRehearsal else { return }
+        stopAutoDraw()
+        spinTask?.cancel()
+        isSpinning = false
+        isRehearsal = true
+        rehearsalCards = Dictionary(uniqueKeysWithValues: (1...3).map { index in
+            ("rehearsal-\(index)", BingoLogic.generateCard().map(\.number))
+        })
+        updateRehearsalPlayers()
+        showToast(String(localized: "リハーサルを開始しました（仮想参加者3人）"), isCelebration: false)
+    }
+
+    /// リハーサルを終了し、履歴に残さず状態をクリアする
+    func endRehearsal() {
+        guard isRehearsal else { return }
+        stopAutoDraw()
+        spinTask?.cancel()
+        isSpinning = false
+        speaker.stopSpeaking()
+        isRehearsal = false
+        rehearsalCards.removeAll()
+        drawnNumbers.removeAll()
+        displayNumber = nil
+        playerStatuses.removeAll()
+        registeredPlayerCards.removeAll()
+        bingoOrder.removeAll()
+        activeCelebration = nil
+        showAllPrizesGivenAlert = false
+        toastMessage = nil
+        storage.clearHostData()
+        gameSessionID = storage.regenerateHostGameSessionID()
+        showToast(String(localized: "リハーサルを終了しました"), isCelebration: false)
+    }
+
+    private func updateRehearsalPlayers() {
+        let drawnSet = Set(drawnNumbers)
+        for (id, nums) in rehearsalCards.sorted(by: { $0.key < $1.key }) {
+            let numberSuffix = id.components(separatedBy: "-").last ?? "1"
+            let punched = Set(nums.indices.filter { nums[$0] == 0 || drawnSet.contains(nums[$0]) })
+            let cells = BingoLogic.reconstructVerifiedCells(
+                cardNumbers: nums,
+                punchedIndices: punched,
+                hostDrawnNumbers: drawnNumbers
+            )
+            let eval = BingoLogic.evaluate(cells: cells)
+            let payload = PlayerToHostPayload(
+                playerID: id,
+                playerName: String(localized: "練習\(numberSuffix)"),
+                status: eval.status,
+                reachLineCount: eval.reachLineCount,
+                cardNumbers: nums,
+                punchedIndices: Array(punched),
+                requestSync: false,
+                expectedHostTag: MultipeerSyncManager.hostTag(for: hostID)
+            )
+            handleReceivedPlayerPayload(payload)
+        }
     }
 
     private func showToast(_ text: String, isCelebration: Bool) {

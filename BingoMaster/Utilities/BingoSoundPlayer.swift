@@ -13,6 +13,13 @@ protocol BingoAudioPlaying: AnyObject {
     func playPunchCell()
     func playReachEffect()
     func playBingoEffect()
+    func playDrumRoll(duration: Double)
+    func stopDrumRoll()
+}
+
+extension BingoAudioPlaying {
+    func playDrumRoll(duration: Double) {}
+    func stopDrumRoll() {}
 }
 
 @MainActor
@@ -36,6 +43,7 @@ final class BingoSoundPlayer: BingoAudioPlaying {
     private var punchPlayer: AVAudioPlayer?
     private var reachPlayer: AVAudioPlayer?
     private var bingoPlayer: AVAudioPlayer?
+    private var drumRollPlayer: AVAudioPlayer?
 
     private init() {
         lightImpact.prepare()
@@ -150,6 +158,9 @@ final class BingoSoundPlayer: BingoAudioPlaying {
             totalDuration: 1.50
         )
         bingoPlayer = makeConfiguredPlayer(from: bingoWavData, volume: 1.0, label: "ビンゴファンファーレ音")
+
+        let drumRollWavData = Self.makeDrumRollWAV(duration: 2.2)
+        drumRollPlayer = makeConfiguredPlayer(from: drumRollWavData, volume: 0.9, label: "ドラムロール音")
     }
 
     private func makeConfiguredPlayer(from data: Data, volume: Float, label: String) -> AVAudioPlayer? {
@@ -223,6 +234,7 @@ final class BingoSoundPlayer: BingoAudioPlaying {
     }
 
     func playBingoEffect() {
+        stopDrumRoll()
         if isSoundEnabled {
             if let player = bingoPlayer {
                 player.currentTime = 0
@@ -235,7 +247,57 @@ final class BingoSoundPlayer: BingoAudioPlaying {
         notificationGenerator.prepare()
     }
 
+    func playDrumRoll(duration: Double = 2.2) {
+        guard isSoundEnabled else { return }
+        if let player = drumRollPlayer {
+            player.currentTime = 0
+            player.play()
+        }
+    }
+
+    func stopDrumRoll() {
+        drumRollPlayer?.stop()
+    }
+
     // MARK: - PCM WAV Generator (強制アンラップを排除した安全なバイト列生成)
+
+    /// ホワイトノイズの打撃間隔を縮めながら音量を上げ、最後にクラッシュシンバルを重ねるドラムロール音源
+    static func makeDrumRollWAV(duration: Double = 2.2) -> Data {
+        let sampleRate = 44100
+        let safeDuration = max(0.3, min(10.0, duration))
+        let totalSamples = Int(Double(sampleRate) * (safeDuration + 0.5))
+        var samples = [Int16](repeating: 0, count: totalSamples)
+        var t = 0.0
+        var hitInterval = 0.09
+        var rng = BingoLogic.SeededGenerator(seed: 0xB160_D204)
+
+        while t < safeDuration {
+            let start = Int(t * Double(sampleRate))
+            let gain = 0.25 + 0.60 * (t / safeDuration)
+            let hitLength = min(2200, totalSamples - start)
+            if hitLength > 0 {
+                for i in 0..<hitLength {
+                    let noise = (Double(rng.next() & 0xFFFF) / 32767.5) - 1.0
+                    let env = exp(-Double(i) / 400.0)
+                    let value = noise * env * gain * 11000.0
+                    samples[start + i] = Int16(clamping: Int(Double(samples[start + i]) + value))
+                }
+            }
+            t += hitInterval
+            hitInterval = max(0.025, hitInterval * 0.93)
+        }
+
+        let crashStart = min(totalSamples, Int(safeDuration * Double(sampleRate)))
+        for i in crashStart..<totalSamples {
+            let offset = Double(i - crashStart)
+            let noise = (Double(rng.next() & 0xFFFF) / 32767.5) - 1.0
+            let env = exp(-offset / 8500.0)
+            let value = noise * env * 18000.0
+            samples[i] = Int16(clamping: Int(Double(samples[i]) + value))
+        }
+
+        return encodePCM16ToWAV(samples: samples, sampleRate: sampleRate)
+    }
 
     static func makeRouletteTickWAV() -> Data {
         let sampleRate = 44100

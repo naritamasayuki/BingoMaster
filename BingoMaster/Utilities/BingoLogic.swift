@@ -85,6 +85,47 @@ enum BingoLogic {
         return cells
     }
 
+    /// 印刷用PDFカードの通し番号ごとに決定論的なカードを生成するための乱数生成器（SplitMix64）
+    struct SeededGenerator: RandomNumberGenerator {
+        private var state: UInt64
+
+        init(seed: UInt64) {
+            self.state = seed &+ 0x9E3779B97F4A7C15
+        }
+
+        mutating func next() -> UInt64 {
+            state &+= 0x9E3779B97F4A7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+            z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+            return z ^ (z >> 31)
+        }
+    }
+
+    /// イベント用シード値と通し番号から常に同じ5×5カード数字配列（25個）を生成する
+    static func paperCardNumbers(eventSeed: UInt64, serial: Int) -> [Int] {
+        var rng = SeededGenerator(seed: eventSeed ^ UInt64(truncatingIfNeeded: serial))
+        let cols = columnRanges.map { Array($0.shuffled(using: &rng).prefix(5)) }
+        return (0..<25).map { index in
+            index == 12 ? 0 : cols[index % 5][index / 5]
+        }
+    }
+
+    /// イベント用シード値と通し番号から印刷用ビンゴカードのセル配列を生成する
+    static func generatePaperCard(eventSeed: UInt64, serial: Int) -> [BingoCardCell] {
+        let numbers = paperCardNumbers(eventSeed: eventSeed, serial: serial)
+        return numbers.enumerated().map { index, num in
+            let isFree = index == 12
+            return BingoCardCell(
+                id: index,
+                number: num,
+                isFree: isFree,
+                isDrawn: isFree,
+                isPunched: isFree
+            )
+        }
+    }
+
     /// 参加者の5×5カード数字配列（25個）が正規のBINGOルール（列ごとの範囲・重複なし・中央FREE）に適合しているか検証（改ざんカード防止）
     static func isValidCardNumbers(_ numbers: [Int]) -> Bool {
         guard numbers.count == 25 else { return false }
@@ -199,10 +240,12 @@ enum BingoCardPDFGenerator {
     private static let a4PageRect = CGRect(x: 0, y: 0, width: 595, height: 842)
 
     /// 指定枚数（1〜100枚）のユニークなビンゴカードを含む A4 PDF データを生成する
+    /// `eventSeed` を指定すると通し番号（No.1〜）から同じカードを再現できるため、司会者画面で検算できる
     static func generatePDFData(
         cardCount: Int,
         eventTitle: String? = nil,
-        showsAppFooter: Bool = true
+        showsAppFooter: Bool = true,
+        eventSeed: UInt64? = nil
     ) -> Data {
         let safeCount = max(1, min(100, cardCount))
         let trimmedTitle = eventTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -213,16 +256,22 @@ enum BingoCardPDFGenerator {
             resolvedTitle = "BINGO MASTER"
         }
         var cards: [[BingoCardCell]] = []
-        var seenSignatures = Set<[Int]>()
         cards.reserveCapacity(safeCount)
 
-        var guardCounter = 0
-        while cards.count < safeCount && guardCounter < safeCount * 10 {
-            guardCounter += 1
-            let candidate = BingoLogic.generateCard()
-            let signature = candidate.map { $0.number }
-            if seenSignatures.insert(signature).inserted {
-                cards.append(candidate)
+        if let eventSeed {
+            for serial in 1...safeCount {
+                cards.append(BingoLogic.generatePaperCard(eventSeed: eventSeed, serial: serial))
+            }
+        } else {
+            var seenSignatures = Set<[Int]>()
+            var guardCounter = 0
+            while cards.count < safeCount && guardCounter < safeCount * 10 {
+                guardCounter += 1
+                let candidate = BingoLogic.generateCard()
+                let signature = candidate.map { $0.number }
+                if seenSignatures.insert(signature).inserted {
+                    cards.append(candidate)
+                }
             }
         }
 
@@ -285,13 +334,15 @@ enum BingoCardPDFGenerator {
     static func writeTemporaryPDF(
         cardCount: Int,
         eventTitle: String? = nil,
-        showsAppFooter: Bool = true
+        showsAppFooter: Bool = true,
+        eventSeed: UInt64? = nil
     ) -> URL? {
         let safeCount = max(1, min(100, cardCount))
         let data = generatePDFData(
             cardCount: safeCount,
             eventTitle: eventTitle,
-            showsAppFooter: showsAppFooter
+            showsAppFooter: showsAppFooter,
+            eventSeed: eventSeed
         )
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("BingoMaster_Cards_\(safeCount).pdf")

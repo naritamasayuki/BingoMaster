@@ -18,42 +18,28 @@ struct HostScreenView: View {
     @State private var showBigScreenMode: Bool = false
     @State private var showInviteQRSheet: Bool = false
     @State private var showPrintCardSheet: Bool = false
+    @State private var showPaperCardVerifySheet: Bool = false
+    @State private var paperSerialInput: String = ""
+    @State private var verifiedPaperResult: HostViewModel.PaperCardVerificationResult?
     @State private var inspectingPlayer: PlayerToHostPayload?
     @State private var pendingRestoreRecord: PastGameRecord?
     @State private var showExitConfirmationAlert: Bool = false
 
     var body: some View {
+        attachHostSheets(to: hostBaseContent)
+            // イベント進行中に画面が自動スリープしないように制御（fullScreenCover 開閉時の onDisappear で解除されないよう解除処理は行わない）
+            .onAppear {
+                UIApplication.shared.isIdleTimerDisabled = true
+            }
+    }
+
+    private var hostBaseContent: some View {
         ZStack(alignment: .top) {
             Color(uiColor: .systemGroupedBackground)
                 .ignoresSafeArea()
 
             ScrollView {
-                VStack(spacing: 16) {
-                    // 1. 接続ステータス＆参加者リーチ・ビンゴ集計バー
-                    connectionAndStatusBar
-
-                    // 準備中（出目0球・非投影）のときだけ季節の景品 PR カードを上部に表示
-                    if viewModel.drawnNumbers.isEmpty && !AdMobManager.isProjectingOrMirroring() {
-                        PartyGoodsBannerCard {
-                            showPartyGoodsSheet = true
-                        }
-                    }
-
-                    // 2. 特大ルーレットボール＆抽選コントロール
-                    ballAndControlsSection
-
-                    // 3. 直近の出目履歴（横スクロール・自動保存表示）＆ゆっくり読み上げボタン
-                    recentHistorySection
-
-                    // 4. 1〜75 マスターボード（B・I・N・G・O 列カラー対応）
-                    masterBoardSection
-
-                    // 5. リセット＆過去ゲーム履歴ボタン
-                    footerActionsSection
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, viewModel.toastMessage != nil ? 68 : 12)
-                .padding(.bottom, 20)
+                mainScrollContent
             }
 
             // 画面上部のトーストバナー（司会アシスト合いの手 / 参加者リーチ・ビンゴ通知）
@@ -160,6 +146,10 @@ struct HostScreenView: View {
         } message: {
             Text("今回の履歴を自動保存し、新しいゲームの準備が整いました。")
         }
+    }
+
+    private func attachHostSheets<V: View>(to content: V) -> some View {
+        content
         // 過去の自動保存されたゲーム履歴シート
         .sheet(isPresented: $showPastHistorySheet) {
             pastGameHistorySheetView
@@ -188,6 +178,19 @@ struct HostScreenView: View {
         .sheet(isPresented: $showPrintCardSheet) {
             HostPrintCardSheetView()
         }
+        // 紙カード通し番号の検算シート
+        .sheet(isPresented: $showPaperCardVerifySheet) {
+            paperCardVerifySheetView
+        }
+        // 全景品払い出し完了アラート
+        .alert("景品はすべて出ました", isPresented: $viewModel.showAllPrizesGivenAlert) {
+            Button("リセットして次のゲームへ") {
+                viewModel.requestResetGame()
+            }
+            Button("このまま続ける", role: .cancel) {}
+        } message: {
+            Text("登録済みの景品数とビンゴ達成者数が同じになりました。")
+        }
         // プロ機能・イベント演出設定シート
         .sheet(isPresented: $showUpgradeSheet) {
             HostUpgradeSheetView(canOfferRewardedTrial: viewModel.drawnNumbers.isEmpty)
@@ -198,13 +201,38 @@ struct HostScreenView: View {
                 showBigScreenMode = false
             }
         }
-        // イベント進行中に画面が自動スリープしないように制御（fullScreenCover 開閉時の onDisappear で解除されないよう解除処理は行わない）
-        .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = true
-        }
     }
 
     // MARK: - サブビュー構成
+
+    private var mainScrollContent: some View {
+        VStack(spacing: 16) {
+            // 1. 接続ステータス＆参加者リーチ・ビンゴ集計バー
+            connectionAndStatusBar
+
+            // 準備中（出目0球・非投影）のときだけ季節の景品 PR カードを上部に表示
+            if viewModel.drawnNumbers.isEmpty && !AdMobManager.isProjectingOrMirroring() {
+                PartyGoodsBannerCard {
+                    showPartyGoodsSheet = true
+                }
+            }
+
+            // 2. 特大ルーレットボール＆抽選コントロール
+            ballAndControlsSection
+
+            // 3. 直近の出目履歴（横スクロール・自動保存表示）＆ゆっくり読み上げボタン
+            recentHistorySection
+
+            // 4. 1〜75 マスターボード（B・I・N・G・O 列カラー対応）
+            masterBoardSection
+
+            // 5. リセット＆過去ゲーム履歴ボタン
+            footerActionsSection
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, viewModel.toastMessage != nil ? 68 : 12)
+        .padding(.bottom, 20)
+    }
 
     private var connectionAndStatusBar: some View {
         let peerCount = syncManager.connectedPeerNames.count
@@ -339,6 +367,52 @@ struct HostScreenView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(.plain)
+
+            HStack(spacing: 8) {
+                Button {
+                    verifiedPaperResult = nil
+                    paperSerialInput = ""
+                    showPaperCardVerifySheet = true
+                } label: {
+                    Label("紙カード検算", systemImage: "checkmark.shield.fill")
+                        .font(.caption.weight(.bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .background(Color.purple.opacity(0.10))
+                        .foregroundStyle(.purple)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    if viewModel.isRehearsal {
+                        viewModel.endRehearsal()
+                    } else {
+                        viewModel.startRehearsal()
+                    }
+                } label: {
+                    Label(
+                        viewModel.isRehearsal ? String(localized: "リハーサル終了") : String(localized: "1人リハーサル"),
+                        systemImage: viewModel.isRehearsal ? "stop.circle.fill" : "play.tv.fill"
+                    )
+                    .font(.caption.weight(.bold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .background((viewModel.isRehearsal ? Color.red : Color.orange).opacity(0.12))
+                    .foregroundStyle(viewModel.isRehearsal ? Color.red : Color.orange)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+
+            if let remainingPrizes = viewModel.remainingPrizeCount {
+                Label(
+                    String(localized: "残りの景品 \(remainingPrizes)個"),
+                    systemImage: "gift.fill"
+                )
+                .font(.caption.weight(.bold))
+                .foregroundStyle(remainingPrizes == 0 ? Color.red : Color.pink)
+            }
 
             if !viewModel.playerStatuses.isEmpty {
                 Text("💡 参加者名をタップすると5×5カードの答え合わせ（不正検算）ができます")
@@ -869,6 +943,105 @@ struct HostScreenView: View {
         }
     }
 
+    // MARK: - 紙カード通し番号の検算シート
+
+    private var paperCardVerifySheetView: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                Text("印刷用PDFカード（この端末で発行）の通し番号（No.）を入力すると、現在の出目で5×5カードを再現・検算し、ビンゴ達成時は自動で順位へ登録します。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                HStack(spacing: 10) {
+                    TextField("通し番号（例: 23）", text: $paperSerialInput)
+                        .keyboardType(.numberPad)
+                        .textFieldStyle(.roundedBorder)
+
+                    Button("検算する") {
+                        let digits = paperSerialInput.filter(\.isNumber)
+                        if let serial = Int(digits), serial >= 1 {
+                            verifiedPaperResult = viewModel.verifyPaperCard(serial: serial)
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.purple)
+                    .disabled(paperSerialInput.filter(\.isNumber).isEmpty)
+                }
+
+                if let result = verifiedPaperResult {
+                    VStack(spacing: 10) {
+                        HStack {
+                            Text(String(localized: "紙カード No.\(result.serial)"))
+                                .font(.headline.weight(.black))
+                            Spacer()
+                            switch result.evaluation.status {
+                            case .bingo:
+                                let rankText = result.rank.map { String(localized: "BINGO（\($0)位登録済）") } ?? String(localized: "BINGO")
+                                Text(rankText)
+                                    .font(.caption.weight(.black))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background(Color.pink)
+                                    .foregroundStyle(.white)
+                                    .clipShape(Capsule())
+                            case .reach:
+                                Text(String(localized: "リーチ（\(result.evaluation.reachLineCount)ライン）"))
+                                    .font(.caption.weight(.bold))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background(Color.orange)
+                                    .foregroundStyle(.white)
+                                    .clipShape(Capsule())
+                            case .normal:
+                                Text("まだビンゴではありません")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        if let prize = result.prize {
+                            Label(prize, systemImage: "gift.fill")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(.pink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        LazyVGrid(
+                            columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5),
+                            spacing: 6
+                        ) {
+                            ForEach(result.cells) { cell in
+                                let isHit = cell.isFree || cell.isDrawn
+                                Text(cell.isFree ? "FREE" : "\(cell.number)")
+                                    .font(.caption.weight(.bold))
+                                    .frame(maxWidth: .infinity, minHeight: 38)
+                                    .background(isHit ? Color.purple : Color(uiColor: .tertiarySystemFill))
+                                    .foregroundStyle(isHit ? Color.white : Color.primary)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            }
+                        }
+                    }
+                    .padding(14)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+
+                Spacer()
+            }
+            .padding(16)
+            .navigationTitle("紙カード検算")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("閉じる") {
+                        showPaperCardVerifySheet = false
+                    }
+                }
+            }
+        }
+    }
+
     private func playerInspectionSheetView(for player: PlayerToHostPayload) -> some View {
         let latestPlayer = viewModel.playerStatuses[player.id] ?? player
         let cardNums = viewModel.registeredPlayerCards[latestPlayer.id] ?? latestPlayer.cardNumbers
@@ -1046,10 +1219,12 @@ struct HostScreenView: View {
 
 // MARK: - 大画面プロジェクター／TV投影向けフルスクリーン表示モード
 private struct HostBigScreenView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var viewModel: HostViewModel
     @ObservedObject private var upgradeStore = HostUpgradeStore.shared
     let roomCode: String
     let onClose: () -> Void
+    @State private var flash: Bool = false
 
     var body: some View {
         let currentNumber = viewModel.displayNumber
@@ -1283,8 +1458,80 @@ private struct HostBigScreenView: View {
                 .padding(.top, 56)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
+
+            // 番号確定時の列色フラッシュ演出（視差効果を減らす設定を尊重）
+            if let lastNumber = viewModel.drawnNumbers.last {
+                BingoColumn.column(for: lastNumber).color
+                    .opacity(flash ? 0.50 : 0)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+
+            // ビンゴ達成時の全画面お祝いオーバーレイ（「次へ」を押すまで表示を維持）
+            if let celebration = viewModel.activeCelebration {
+                ZStack {
+                    Color.black.opacity(0.78)
+                        .ignoresSafeArea()
+                    if !reduceMotion {
+                        ConfettiOverlayView()
+                            .allowsHitTesting(false)
+                            .ignoresSafeArea()
+                    }
+                    VStack(spacing: 16) {
+                        Text("BINGO!")
+                            .font(.system(size: 96, weight: .black, design: .rounded))
+                            .minimumScaleFactor(0.35)
+                            .foregroundStyle(
+                                LinearGradient(
+                                    colors: [.yellow, .orange, .pink],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                        if let rank = celebration.rank {
+                            Text(String(localized: "\(rank)位"))
+                                .font(.largeTitle.weight(.black))
+                                .padding(.horizontal, 20)
+                                .padding(.vertical, 6)
+                                .background(Color.yellow.opacity(0.25))
+                                .clipShape(Capsule())
+                        }
+                        Text(String(localized: "\(celebration.name)さん"))
+                            .font(.system(size: 56, weight: .heavy, design: .rounded))
+                            .minimumScaleFactor(0.35)
+                            .multilineTextAlignment(.center)
+                        if let prize = celebration.prize {
+                            Label(prize, systemImage: "gift.fill")
+                                .font(.title.weight(.bold))
+                                .foregroundStyle(.yellow)
+                        }
+                        Button {
+                            viewModel.activeCelebration = nil
+                        } label: {
+                            Text("次へ")
+                                .font(.headline.weight(.bold))
+                                .padding(.horizontal, 36)
+                                .padding(.vertical, 12)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.pink)
+                        .padding(.top, 8)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(28)
+                }
+                .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .onChange(of: viewModel.drawnNumbers.count) { _ in
+            guard !reduceMotion, !viewModel.drawnNumbers.isEmpty else { return }
+            flash = true
+            withAnimation(.easeOut(duration: 0.35)) {
+                flash = false
+            }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: viewModel.toastMessage)
+        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: viewModel.activeCelebration)
     }
 }
 
@@ -1463,11 +1710,13 @@ private struct HostPrintCardSheetView: View {
                         let count = selectedCardCount
                         let customTitle = upgradeStore.effectiveEventTitle
                         let showsFooter = !(upgradeStore.hasActiveEventPerks && upgradeStore.hidePDFFooterBranding)
+                        let seed = BingoStorage.loadOrCreatePaperCardSeed()
                         Task.detached(priority: .userInitiated) {
                             let url = BingoCardPDFGenerator.writeTemporaryPDF(
                                 cardCount: count,
                                 eventTitle: customTitle,
-                                showsAppFooter: showsFooter
+                                showsAppFooter: showsFooter,
+                                eventSeed: seed
                             )
                             await MainActor.run {
                                 if count == selectedCardCount {

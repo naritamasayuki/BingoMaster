@@ -162,6 +162,8 @@ final class PlayerViewModel: ObservableObject {
     private func setupSyncCallbacks() {
         syncManager.onPeerConnectedToPlayer = { [weak self] _ in
             guard let self = self else { return }
+            BingoStorage.clearPendingRoomCode()
+            self.syncManager.preferredRoomCode = nil
             let syncRequestPayload = PlayerToHostPayload(
                 playerID: self.playerID,
                 playerName: self.playerName,

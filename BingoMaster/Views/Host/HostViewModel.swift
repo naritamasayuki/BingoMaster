@@ -22,6 +22,11 @@ enum SpinDurationMode: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// モードごとのルーレット総演出時間（ドラムロール再生長と同期させる）
+    var totalDuration: TimeInterval {
+        intervals.reduce(0, +)
+    }
+
     var title: String {
         switch self {
         case .short: return String(localized: "短め")
@@ -123,7 +128,33 @@ final class HostViewModel: ObservableObject {
             self.prize = prize
         }
     }
-    @Published var activeCelebration: BingoCelebration?
+    /// 大画面プロジェクター等で全画面表示するビンゴお祝い表示キュー（同時ビンゴの上書きを防止）
+    @Published private(set) var celebrationQueue: [BingoCelebration] = []
+
+    var activeCelebration: BingoCelebration? {
+        get { celebrationQueue.first }
+        set {
+            if let value = newValue {
+                celebrationQueue = [value]
+            } else {
+                dismissCurrentCelebration()
+            }
+        }
+    }
+
+    func enqueueCelebration(_ celebration: BingoCelebration) {
+        celebrationQueue.append(celebration)
+    }
+
+    func dismissCurrentCelebration() {
+        if !celebrationQueue.isEmpty {
+            celebrationQueue.removeFirst()
+        }
+    }
+
+    func clearCelebrationQueue() {
+        celebrationQueue.removeAll()
+    }
 
     /// 景品をすべて払い出した時の終了案内アラート表示フラグ
     @Published var showAllPrizesGivenAlert: Bool = false
@@ -254,7 +285,8 @@ final class HostViewModel: ObservableObject {
                 gameSessionID: self.gameSessionID,
                 latestNumber: self.drawnNumbers.last,
                 drawnNumbers: self.drawnNumbers,
-                lockedPlayerCards: self.registeredPlayerCards
+                lockedPlayerCards: self.registeredPlayerCards,
+                confirmedBingoRanks: self.confirmedBingoRanksMap
             )
             self.syncManager.sendHostPayload(payload, to: [peerID])
         }
@@ -312,7 +344,8 @@ final class HostViewModel: ObservableObject {
                 gameSessionID: gameSessionID,
                 latestNumber: drawnNumbers.last,
                 drawnNumbers: drawnNumbers,
-                lockedPlayerCards: registeredPlayerCards
+                lockedPlayerCards: registeredPlayerCards,
+                confirmedBingoRanks: confirmedBingoRanksMap
             )
             syncManager.sendHostPayload(syncPayload)
         }
@@ -354,12 +387,22 @@ final class HostViewModel: ObservableObject {
             if isAutoDrawActive {
                 stopAutoDraw()
             }
-            activeCelebration = BingoCelebration(
+            enqueueCelebration(BingoCelebration(
                 name: verifiedPayload.playerName,
                 rank: rank,
                 prize: prize
-            )
+            ))
             showToast(String(localized: "🎊 \(rankPrefix)\(verifiedPayload.playerName)さんがビンゴ達成です！（司会者検算OK）"), isCelebration: true)
+            // 参加者の「見せる画面」へ確定順位を即座に配信する
+            syncManager.sendHostPayload(HostToPlayerPayload(
+                action: .drawNumber,
+                hostID: hostID,
+                gameSessionID: gameSessionID,
+                latestNumber: drawnNumbers.last,
+                drawnNumbers: drawnNumbers,
+                lockedPlayerCards: registeredPlayerCards,
+                confirmedBingoRanks: confirmedBingoRanksMap
+            ))
             if isVoiceAnnouncementEnabled {
                 speaker.speakCelebration(name: verifiedPayload.playerName, rank: rank, prize: prize)
             }
@@ -480,7 +523,7 @@ final class HostViewModel: ObservableObject {
         spinTask?.cancel()
         spinTask = Task { @MainActor in
             if spinDurationMode != .short {
-                self.audioPlayer.playDrumRoll(duration: 2.2)
+                self.audioPlayer.playDrumRoll(duration: self.spinDurationMode.totalDuration)
             }
             // 参加者端末にも「抽選中…」演出を同期配信（旧版は未知アクションを無視）
             self.syncManager.sendHostPayload(
@@ -657,22 +700,43 @@ final class HostViewModel: ObservableObject {
         }
     }
 
+    /// 現在のゲーム状態（出目・参加者・確定ビンゴ順位・景品スナップショット）を履歴へ退避する
+    private func archiveCurrentGameHistory() {
+        let rankingNames = bingoOrder.map { key -> String in
+            if key.hasPrefix("paper-") {
+                return String(localized: "紙カード No.\(String(key.dropFirst(6)))")
+            }
+            return playerStatuses[key]?.playerName ?? key
+        }
+        let prizes = rankingNames.indices.map { index -> String in
+            HostUpgradeStore.shared.prize(forRank: index + 1) ?? ""
+        }
+        storage.archiveGameHistory(
+            drawnNumbers,
+            players: Array(playerStatuses.values),
+            bingoRanking: rankingNames,
+            prizeSnapshot: prizes
+        )
+        pastGameHistory = storage.loadPastGameHistory()
+    }
+
     /// 2回目の最終確認で承認された後にリセットを実行（現在の履歴は過去ゲーム履歴へ自動保存）
     func confirmResetGame() {
+        if isRehearsal {
+            endRehearsal()
+            return
+        }
         stopAutoDraw()
         spinTask?.cancel()
+        audioPlayer.stopDrumRoll()
         isSpinning = false
         showFirstResetConfirmationAlert = false
         showSecondResetConfirmationAlert = false
         speaker.stopSpeaking()
 
         let previousDrawnCount = drawnNumbers.count
-        if !drawnNumbers.isEmpty || !playerStatuses.isEmpty {
-            storage.archiveGameHistory(
-                drawnNumbers,
-                players: Array(playerStatuses.values)
-            )
-            pastGameHistory = storage.loadPastGameHistory()
+        if !drawnNumbers.isEmpty || !playerStatuses.isEmpty || !bingoOrder.isEmpty {
+            archiveCurrentGameHistory()
         }
 
         drawnNumbers.removeAll()
@@ -681,7 +745,7 @@ final class HostViewModel: ObservableObject {
         registeredPlayerCards.removeAll()
         bingoOrder.removeAll()
         toastMessage = nil
-        activeCelebration = nil
+        clearCelebrationQueue()
         showAllPrizesGivenAlert = false
         isRehearsal = false
         rehearsalCards.removeAll()
@@ -713,12 +777,8 @@ final class HostViewModel: ObservableObject {
         speaker.stopSpeaking()
 
         // 進行中のゲームがある場合は上書き前に必ず履歴へ退避し、データ消失を防ぐ
-        if !drawnNumbers.isEmpty || !playerStatuses.isEmpty {
-            storage.archiveGameHistory(
-                drawnNumbers,
-                players: Array(playerStatuses.values)
-            )
-            pastGameHistory = storage.loadPastGameHistory()
+        if !drawnNumbers.isEmpty || !playerStatuses.isEmpty || !bingoOrder.isEmpty {
+            archiveCurrentGameHistory()
         }
 
         drawnNumbers = record.drawnNumbers
@@ -744,7 +804,8 @@ final class HostViewModel: ObservableObject {
             gameSessionID: gameSessionID,
             latestNumber: drawnNumbers.last,
             drawnNumbers: drawnNumbers,
-            lockedPlayerCards: registeredPlayerCards
+            lockedPlayerCards: registeredPlayerCards,
+            confirmedBingoRanks: confirmedBingoRanksMap
         )
         syncManager.sendHostPayload(payload)
         showToast(String(localized: "📂 \(record.formattedDate) のゲーム履歴（\(record.drawnNumbers.count)球・参加者\(record.players.count)人）を復元しました"), isCelebration: false)
@@ -788,10 +849,19 @@ final class HostViewModel: ObservableObject {
                 let displayName = String(localized: "紙カード No.\(safeSerial)")
                 audioPlayer.playBingoEffect()
                 if isAutoDrawActive { stopAutoDraw() }
-                activeCelebration = BingoCelebration(name: displayName, rank: rank, prize: prize)
+                enqueueCelebration(BingoCelebration(name: displayName, rank: rank, prize: prize))
                 if isVoiceAnnouncementEnabled {
                     speaker.speakCelebration(name: displayName, rank: rank, prize: prize)
                 }
+                syncManager.sendHostPayload(HostToPlayerPayload(
+                    action: .drawNumber,
+                    hostID: hostID,
+                    gameSessionID: gameSessionID,
+                    latestNumber: drawnNumbers.last,
+                    drawnNumbers: drawnNumbers,
+                    lockedPlayerCards: registeredPlayerCards,
+                    confirmedBingoRanks: confirmedBingoRanksMap
+                ))
                 if remainingPrizeCount == 0 {
                     showAllPrizesGivenAlert = true
                 }
@@ -808,10 +878,19 @@ final class HostViewModel: ObservableObject {
 
     // MARK: - 1人リハーサルモード（仮想参加者3人）
 
+    /// 参加者がおらず0球目のときのみリハーサルを開始できる（本番データ誤消去防止）
+    var canStartRehearsal: Bool {
+        !isRehearsal && drawnNumbers.isEmpty && playerStatuses.isEmpty && syncManager.connectedPeerNames.isEmpty
+    }
+
     func startRehearsal() {
-        guard !isRehearsal else { return }
+        guard canStartRehearsal else {
+            showToast(String(localized: "リハーサルは参加者がいない0球目の時だけ始められます"), isCelebration: false)
+            return
+        }
         stopAutoDraw()
         spinTask?.cancel()
+        audioPlayer.stopDrumRoll()
         isSpinning = false
         isRehearsal = true
         rehearsalCards = Dictionary(uniqueKeysWithValues: (1...3).map { index in
@@ -826,6 +905,7 @@ final class HostViewModel: ObservableObject {
         guard isRehearsal else { return }
         stopAutoDraw()
         spinTask?.cancel()
+        audioPlayer.stopDrumRoll()
         isSpinning = false
         speaker.stopSpeaking()
         isRehearsal = false
@@ -835,11 +915,21 @@ final class HostViewModel: ObservableObject {
         playerStatuses.removeAll()
         registeredPlayerCards.removeAll()
         bingoOrder.removeAll()
-        activeCelebration = nil
+        clearCelebrationQueue()
         showAllPrizesGivenAlert = false
         toastMessage = nil
         storage.clearHostData()
         gameSessionID = storage.regenerateHostGameSessionID()
+        syncManager.sendHostPayload(
+            HostToPlayerPayload(
+                action: .resetGame,
+                hostID: hostID,
+                gameSessionID: gameSessionID,
+                latestNumber: nil,
+                drawnNumbers: [],
+                lockedPlayerCards: [:]
+            )
+        )
         showToast(String(localized: "リハーサルを終了しました"), isCelebration: false)
     }
 

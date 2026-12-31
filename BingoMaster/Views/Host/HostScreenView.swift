@@ -20,6 +20,7 @@ struct HostScreenView: View {
     @State private var showPrintCardSheet: Bool = false
     @State private var showPaperCardVerifySheet: Bool = false
     @State private var paperSerialInput: String = ""
+    @State private var paperSerialWarning: String?
     @State private var verifiedPaperResult: HostViewModel.PaperCardVerificationResult?
     @State private var inspectingPlayer: PlayerToHostPayload?
     @State private var pendingRestoreRecord: PastGameRecord?
@@ -421,6 +422,7 @@ struct HostScreenView: View {
                 Button {
                     verifiedPaperResult = nil
                     paperSerialInput = ""
+                    paperSerialWarning = nil
                     showPaperCardVerifySheet = true
                 } label: {
                     Label("紙カード検算", systemImage: "checkmark.shield.fill")
@@ -452,6 +454,8 @@ struct HostScreenView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .disabled(!viewModel.isRehearsal && !viewModel.canStartRehearsal)
+                .opacity((!viewModel.isRehearsal && !viewModel.canStartRehearsal) ? 0.45 : 1.0)
             }
 
             if let remainingPrizes = viewModel.remainingPrizeCount {
@@ -1019,14 +1023,15 @@ struct HostScreenView: View {
         let card = VStack(alignment: .leading, spacing: 10) {
             Text(title)
                 .font(.title2.weight(.black))
-            Text("\(record.formattedDate) ・ \(record.drawnNumbers.count)球")
+            Text(String(localized: "\(record.formattedDate) ・ \(record.drawnNumbers.count)球"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if !winnerNames.isEmpty {
                 Divider()
                 ForEach(Array(winnerNames.enumerated()), id: \.offset) { idx, name in
-                    let prize = idx < record.prizeSnapshot.count ? record.prizeSnapshot[idx] : nil
-                    Text("\(idx + 1)位  \(name)\(prize.map { "  🎁\($0)" } ?? "")")
+                    let rawPrize = idx < record.prizeSnapshot.count ? record.prizeSnapshot[idx] : ""
+                    let prizeSuffix = rawPrize.isEmpty ? "" : "  🎁\(rawPrize)"
+                    Text(String(localized: "\(idx + 1)位  \(name)") + prizeSuffix)
                         .font(.headline.weight(.bold))
                 }
             }
@@ -1063,12 +1068,27 @@ struct HostScreenView: View {
                     Button("検算する") {
                         let digits = paperSerialInput.filter(\.isNumber)
                         if let serial = Int(digits), serial >= 1 {
-                            verifiedPaperResult = viewModel.verifyPaperCard(serial: serial)
+                            let issued = BingoStorage.loadIssuedPaperSerialCount()
+                            if issued > 0 && serial > issued {
+                                paperSerialWarning = String(localized: "この端末で発行済みの番号（No.1〜\(issued)）を超えています")
+                                verifiedPaperResult = nil
+                            } else {
+                                paperSerialWarning = nil
+                                // まず登録せずに再現カードを表示し、紙のカードと目視確認後に登録する
+                                verifiedPaperResult = viewModel.verifyPaperCard(serial: serial, registerIfBingo: false)
+                            }
                         }
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.purple)
                     .disabled(paperSerialInput.filter(\.isNumber).isEmpty)
+                }
+
+                if let warning = paperSerialWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 if let result = verifiedPaperResult {
@@ -1100,6 +1120,18 @@ struct HostScreenView: View {
                                     .font(.caption.weight(.bold))
                                     .foregroundStyle(.secondary)
                             }
+                        }
+
+                        if result.evaluation.status == .bingo, result.rank == nil {
+                            Button {
+                                verifiedPaperResult = viewModel.verifyPaperCard(serial: result.serial, registerIfBingo: true)
+                            } label: {
+                                Label("紙のカードと一致したので登録", systemImage: "checkmark.seal.fill")
+                                    .font(.subheadline.weight(.bold))
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.pink)
                         }
 
                         if let prize = result.prize {
@@ -1608,7 +1640,7 @@ private struct HostBigScreenView: View {
                                 .foregroundStyle(.yellow)
                         }
                         Button {
-                            viewModel.activeCelebration = nil
+                            viewModel.dismissCurrentCelebration()
                         } label: {
                             Text("次へ")
                                 .font(.headline.weight(.bold))
@@ -1631,6 +1663,9 @@ private struct HostBigScreenView: View {
             withAnimation(.easeOut(duration: 0.35)) {
                 flash = false
             }
+        }
+        .onDisappear {
+            viewModel.clearCelebrationQueue()
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: viewModel.toastMessage)
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: viewModel.activeCelebration)
@@ -1820,12 +1855,14 @@ private struct HostPrintCardSheetView: View {
                         let customTitle = upgradeStore.effectiveEventTitle
                         let showsFooter = !(upgradeStore.hasActiveEventPerks && upgradeStore.hidePDFFooterBranding)
                         let seed = BingoStorage.loadOrCreatePaperCardSeed()
+                        let serialRange = BingoStorage.reservePaperSerials(count: count)
                         Task.detached(priority: .userInitiated) {
                             let url = BingoCardPDFGenerator.writeTemporaryPDF(
                                 cardCount: count,
                                 eventTitle: customTitle,
                                 showsAppFooter: showsFooter,
-                                eventSeed: seed
+                                eventSeed: seed,
+                                serialRange: serialRange
                             )
                             await MainActor.run {
                                 if count == selectedCardCount {
@@ -1853,6 +1890,16 @@ private struct HostPrintCardSheetView: View {
                     }
                     .disabled(isGenerating)
                 }
+
+                Button {
+                    BingoStorage.resetPaperCardSeed()
+                    generatedPDFURL = nil
+                } label: {
+                    Label("新しいイベント用にカード番号をリセット", systemImage: "arrow.counterclockwise")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.top, 4)
 
                 Spacer()
             }

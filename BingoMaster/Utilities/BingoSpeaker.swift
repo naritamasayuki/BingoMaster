@@ -101,6 +101,10 @@ final class BingoSpeaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
 
     /// 会場状況（リーチ・ビンゴ人数）に応じた合いの手を、最低8球以上の間隔を空けて返す
     func interjection(for context: AnnounceContext?, drawn: Int) -> String? {
+        // 新しいゲームまたはリハーサル切替時に間隔カウントをリセットする
+        if drawn < lastInterjectionAt {
+            lastInterjectionAt = 0
+        }
         guard drawn >= 5, drawn - lastInterjectionAt >= 8 else { return nil }
         guard let ctx = context else { return nil }
         let line: String?

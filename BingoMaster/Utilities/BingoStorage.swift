@@ -83,7 +83,12 @@ protocol BingoStorageProviding {
     @discardableResult func regenerateHostGameSessionID() -> String
     func saveHostSpinDurationMode(_ rawValue: String)
     func loadHostSpinDurationMode() -> String?
-    func archiveGameHistory(_ drawnNumbers: [Int], players: [PlayerToHostPayload])
+    func archiveGameHistory(
+        _ drawnNumbers: [Int],
+        players: [PlayerToHostPayload],
+        bingoRanking: [String],
+        prizeSnapshot: [String]
+    )
     func loadPastGameHistory() -> [PastGameRecord]
 
     func loadOrCreatePlayerID() -> String
@@ -134,8 +139,18 @@ struct DefaultBingoStorage: BingoStorageProviding {
     @discardableResult func regenerateHostGameSessionID() -> String { BingoStorage.regenerateHostGameSessionID() }
     func saveHostSpinDurationMode(_ rawValue: String) { BingoStorage.saveHostSpinDurationMode(rawValue) }
     func loadHostSpinDurationMode() -> String? { BingoStorage.loadHostSpinDurationMode() }
-    func archiveGameHistory(_ drawnNumbers: [Int], players: [PlayerToHostPayload]) {
-        BingoStorage.archiveGameHistory(drawnNumbers, players: players)
+    func archiveGameHistory(
+        _ drawnNumbers: [Int],
+        players: [PlayerToHostPayload],
+        bingoRanking: [String] = [],
+        prizeSnapshot: [String] = []
+    ) {
+        BingoStorage.archiveGameHistory(
+            drawnNumbers,
+            players: players,
+            bingoRanking: bingoRanking,
+            prizeSnapshot: prizeSnapshot
+        )
     }
     func loadPastGameHistory() -> [PastGameRecord] { BingoStorage.loadPastGameHistory() }
 
@@ -393,16 +408,58 @@ enum BingoStorage {
     }
 
     private static let paperCardSeedKey = "bingo_host_paper_card_seed_v1"
+    private static let paperCardIssuedCountKey = "bingo_host_paper_card_issued_count_v1"
 
-    /// 印刷用PDFカードの通し番号検算に使うイベント固有シード値を返す（リセット後も保持する）
+    /// 印刷用PDFカードの通し番号検算に使うイベント固有シード値を返す（リセット後も保持し、Keychainにも保存する）
     static func loadOrCreatePaperCardSeed() -> UInt64 {
-        let existing = UserDefaults.standard.string(forKey: paperCardSeedKey)
-        if let existing, let parsed = UInt64(existing), parsed != 0 {
+        if let keychainData = loadFromKeychain(account: paperCardSeedKey),
+           let idString = String(data: keychainData, encoding: .utf8),
+           let parsed = UInt64(idString), parsed != 0 {
+            UserDefaults.standard.set(idString, forKey: paperCardSeedKey)
+            return parsed
+        }
+        if let existing = UserDefaults.standard.string(forKey: paperCardSeedKey),
+           let parsed = UInt64(existing), parsed != 0 {
+            if let data = existing.data(using: .utf8) {
+                saveToKeychain(data: data, account: paperCardSeedKey)
+            }
             return parsed
         }
         var newSeed = UInt64.random(in: 1...UInt64.max)
         if newSeed == 0 { newSeed = 1 }
-        UserDefaults.standard.set(String(newSeed), forKey: paperCardSeedKey)
+        let seedString = String(newSeed)
+        UserDefaults.standard.set(seedString, forKey: paperCardSeedKey)
+        if let data = seedString.data(using: .utf8) {
+            saveToKeychain(data: data, account: paperCardSeedKey)
+        }
+        return newSeed
+    }
+
+    /// 印刷用PDFカードの発行済み最大通し番号を返す
+    static func loadIssuedPaperSerialCount() -> Int {
+        max(0, UserDefaults.standard.integer(forKey: paperCardIssuedCountKey))
+    }
+
+    /// 追加発行時に重複しない続きの通し番号範囲を確保する
+    static func reservePaperSerials(count: Int) -> ClosedRange<Int> {
+        let safeCount = max(1, min(100, count))
+        let issued = loadIssuedPaperSerialCount()
+        let range = (issued + 1)...(issued + safeCount)
+        UserDefaults.standard.set(range.upperBound, forKey: paperCardIssuedCountKey)
+        return range
+    }
+
+    /// 新しいイベント用に紙カードのシードを更新し、発行済み枚数を0へ戻す
+    @discardableResult
+    static func resetPaperCardSeed() -> UInt64 {
+        var newSeed = UInt64.random(in: 1...UInt64.max)
+        if newSeed == 0 { newSeed = 1 }
+        let seedString = String(newSeed)
+        UserDefaults.standard.set(seedString, forKey: paperCardSeedKey)
+        UserDefaults.standard.set(0, forKey: paperCardIssuedCountKey)
+        if let data = seedString.data(using: .utf8) {
+            saveToKeychain(data: data, account: paperCardSeedKey)
+        }
         return newSeed
     }
 
@@ -455,16 +512,23 @@ enum BingoStorage {
     }
 
     private static let pendingRoomCodeKey = "bingo_pending_join_room_code_v1"
+    private static let pendingRoomCodeSavedAtKey = "bingo_pending_join_room_code_saved_at_v1"
 
-    /// QRディープリンクで受け取った4桁ルームコードを一時保存する
+    /// QRディープリンクで受け取った4桁ルームコードを一時保存する（12時間で自動失効）
     static func savePendingRoomCode(_ code: String) {
         let digits = code.filter(\.isNumber)
         guard digits.count == 4 else { return }
         UserDefaults.standard.set(digits, forKey: pendingRoomCodeKey)
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: pendingRoomCodeSavedAtKey)
     }
 
     static func loadPendingRoomCode() -> String? {
         guard let saved = UserDefaults.standard.string(forKey: pendingRoomCodeKey), saved.count == 4 else {
+            return nil
+        }
+        let savedAt = UserDefaults.standard.double(forKey: pendingRoomCodeSavedAtKey)
+        if savedAt > 0 && Date().timeIntervalSince1970 - savedAt > 12 * 3600 {
+            clearPendingRoomCode()
             return nil
         }
         return saved
@@ -472,6 +536,7 @@ enum BingoStorage {
 
     static func clearPendingRoomCode() {
         UserDefaults.standard.removeObject(forKey: pendingRoomCodeKey)
+        UserDefaults.standard.removeObject(forKey: pendingRoomCodeSavedAtKey)
     }
 
     static func loadPastGameHistory() -> [PastGameRecord] {

@@ -43,7 +43,7 @@ final class BingoSoundPlayer: BingoAudioPlaying {
     private var punchPlayer: AVAudioPlayer?
     private var reachPlayer: AVAudioPlayer?
     private var bingoPlayer: AVAudioPlayer?
-    private var drumRollPlayer: AVAudioPlayer?
+    private var drumRollPlayers: [Int: AVAudioPlayer] = [:]
 
     private init() {
         lightImpact.prepare()
@@ -159,8 +159,9 @@ final class BingoSoundPlayer: BingoAudioPlaying {
         )
         bingoPlayer = makeConfiguredPlayer(from: bingoWavData, volume: 1.0, label: "ビンゴファンファーレ音")
 
+        let defaultDurationKey = 22
         let drumRollWavData = Self.makeDrumRollWAV(duration: 2.2)
-        drumRollPlayer = makeConfiguredPlayer(from: drumRollWavData, volume: 0.9, label: "ドラムロール音")
+        drumRollPlayers[defaultDurationKey] = makeConfiguredPlayer(from: drumRollWavData, volume: 0.9, label: "ドラムロール音")
     }
 
     private func makeConfiguredPlayer(from data: Data, volume: Float, label: String) -> AVAudioPlayer? {
@@ -249,14 +250,19 @@ final class BingoSoundPlayer: BingoAudioPlaying {
 
     func playDrumRoll(duration: Double = 2.2) {
         guard isSoundEnabled else { return }
-        if let player = drumRollPlayer {
-            player.currentTime = 0
-            player.play()
+        stopDrumRoll()
+        let safeDuration = max(0.3, min(10.0, duration))
+        let key = Int((safeDuration * 10.0).rounded())
+        if drumRollPlayers[key] == nil {
+            let wav = Self.makeDrumRollWAV(duration: safeDuration)
+            drumRollPlayers[key] = makeConfiguredPlayer(from: wav, volume: 0.9, label: "ドラムロール音(\(key))")
         }
+        drumRollPlayers[key]?.currentTime = 0
+        drumRollPlayers[key]?.play()
     }
 
     func stopDrumRoll() {
-        drumRollPlayer?.stop()
+        drumRollPlayers.values.forEach { $0.stop() }
     }
 
     // MARK: - PCM WAV Generator (強制アンラップを排除した安全なバイト列生成)

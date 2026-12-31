@@ -51,10 +51,20 @@ final class InMemoryBingoStorage: BingoStorageProviding {
     }
     func saveHostSpinDurationMode(_ rawValue: String) { hostSpinDurationMode = rawValue }
     func loadHostSpinDurationMode() -> String? { hostSpinDurationMode }
-    func archiveGameHistory(_ drawnNumbers: [Int], players: [PlayerToHostPayload]) {
-        guard !drawnNumbers.isEmpty || !players.isEmpty else { return }
+    func archiveGameHistory(
+        _ drawnNumbers: [Int],
+        players: [PlayerToHostPayload],
+        bingoRanking: [String] = [],
+        prizeSnapshot: [String] = []
+    ) {
+        guard !drawnNumbers.isEmpty || !players.isEmpty || !bingoRanking.isEmpty else { return }
         pastGameHistory.insert(
-            PastGameRecord(drawnNumbers: drawnNumbers, players: players),
+            PastGameRecord(
+                drawnNumbers: drawnNumbers,
+                players: players,
+                bingoRanking: bingoRanking,
+                prizeSnapshot: prizeSnapshot
+            ),
             at: 0
         )
     }
@@ -1190,6 +1200,56 @@ final class BingoMasterTests: XCTestCase {
         let remaining = store.eventPassRemaining(at: base)
         XCTAssertEqual(remaining, 5 * 3600)
         XCTAssertNil(store.eventPassRemaining(at: base.addingTimeInterval(6 * 3600)))
+    }
+
+    @MainActor
+    func testRehearsalBlockedDuringActiveGameAndDoesNotDestroyHostData() {
+        let storage = InMemoryBingoStorage()
+        let sync = MockBingoSyncManager()
+        let hostVM = HostViewModel(syncManager: sync, storage: storage, audioPlayer: MockBingoAudioPlayer())
+        hostVM.isVoiceAnnouncementEnabled = false
+
+        hostVM.commitNextNumberDraw(forcedNumber: 12)
+        XCTAssertFalse(hostVM.canStartRehearsal)
+        hostVM.startRehearsal()
+        XCTAssertFalse(hostVM.isRehearsal, "本番進行中はリハーサルを開始しないこと")
+        XCTAssertEqual(hostVM.drawnNumbers, [12], "本番の出目が維持されること")
+    }
+
+    @MainActor
+    func testCelebrationQueuePreservesSimultaneousWinners() {
+        let storage = InMemoryBingoStorage()
+        let sync = MockBingoSyncManager()
+        let hostVM = HostViewModel(syncManager: sync, storage: storage, audioPlayer: MockBingoAudioPlayer())
+
+        hostVM.enqueueCelebration(.init(name: "あきら", rank: 1, prize: "特賞"))
+        hostVM.enqueueCelebration(.init(name: "ゆき", rank: 2, prize: "1等"))
+        XCTAssertEqual(hostVM.activeCelebration?.name, "あきら")
+        hostVM.dismissCurrentCelebration()
+        XCTAssertEqual(hostVM.activeCelebration?.name, "ゆき")
+        hostVM.clearCelebrationQueue()
+        XCTAssertNil(hostVM.activeCelebration)
+    }
+
+    @MainActor
+    func testArchiveGameHistoryPreservesBingoOrderAndPaperWinners() {
+        let storage = InMemoryBingoStorage()
+        storage.paperCardSeed = 42_424_242
+        let sync = MockBingoSyncManager()
+        let hostVM = HostViewModel(syncManager: sync, storage: storage, audioPlayer: MockBingoAudioPlayer())
+        hostVM.isVoiceAnnouncementEnabled = false
+
+        let card = BingoLogic.paperCardNumbers(eventSeed: storage.paperCardSeed, serial: 7)
+        for num in [card[10], card[11], card[13], card[14]] {
+            hostVM.commitNextNumberDraw(forcedNumber: num)
+        }
+        hostVM.verifyPaperCard(serial: 7, registerIfBingo: true)
+        hostVM.confirmResetGame()
+
+        let record = storage.pastGameHistory.first
+        XCTAssertNotNil(record)
+        XCTAssertEqual(record?.bingoRanking.count, 1)
+        XCTAssertTrue(record?.bingoRanking.first?.contains("7") == true)
     }
 }
 

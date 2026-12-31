@@ -13,6 +13,8 @@ struct RoleSelectionView: View {
     @State private var showPartyGoodsSheet: Bool = false
     @State private var pendingRoleAfterGuide: MultipeerSyncManager.Role?
     @State private var showLocalNetworkGuideAlert: Bool = false
+    @State private var pendingJoinRoomCode: String?
+    @State private var showSwitchToPlayerConfirm: Bool = false
 
     var body: some View {
         NavigationStack {
@@ -77,10 +79,33 @@ struct RoleSelectionView: View {
                   room.count == 4,
                   room.allSatisfy(\.isNumber) else { return }
             BingoStorage.savePendingRoomCode(room)
-            syncManager.preferredRoomCode = room
-            if selectedRole != .player {
+            switch selectedRole {
+            case .player:
+                syncManager.preferredRoomCode = room
+            case .host:
+                pendingJoinRoomCode = room
+                showSwitchToPlayerConfirm = true
+            case .none:
+                syncManager.preferredRoomCode = room
                 requestEnterRole(.player)
             }
+        }
+        .alert("司会を終了して参加しますか？", isPresented: $showSwitchToPlayerConfirm) {
+            Button("いいえ（司会を続ける）", role: .cancel) {
+                pendingJoinRoomCode = nil
+            }
+            Button("参加モードへ切り替える", role: .destructive) {
+                let code = pendingJoinRoomCode
+                pendingJoinRoomCode = nil
+                returnToRoleSelection()
+                if let code {
+                    BingoStorage.savePendingRoomCode(code)
+                    syncManager.preferredRoomCode = code
+                }
+                requestEnterRole(.player)
+            }
+        } message: {
+            Text("招待リンクが開かれました。切り替えると接続中の参加者との通信が終了します。")
         }
         .alert("ローカルネットワークの許可について", isPresented: $showLocalNetworkGuideAlert) {
             Button("つぎへ（はじめる）") {

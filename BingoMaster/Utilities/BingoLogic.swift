@@ -240,12 +240,13 @@ enum BingoCardPDFGenerator {
     private static let a4PageRect = CGRect(x: 0, y: 0, width: 595, height: 842)
 
     /// 指定枚数（1〜100枚）のユニークなビンゴカードを含む A4 PDF データを生成する
-    /// `eventSeed` を指定すると通し番号（No.1〜）から同じカードを再現できるため、司会者画面で検算できる
+    /// `eventSeed` と `serialRange` を指定すると通し番号ごとに重複しない決定論的カードを生成する
     static func generatePDFData(
         cardCount: Int,
         eventTitle: String? = nil,
         showsAppFooter: Bool = true,
-        eventSeed: UInt64? = nil
+        eventSeed: UInt64? = nil,
+        serialRange: ClosedRange<Int>? = nil
     ) -> Data {
         let safeCount = max(1, min(100, cardCount))
         let trimmedTitle = eventTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -257,9 +258,11 @@ enum BingoCardPDFGenerator {
         }
         var cards: [[BingoCardCell]] = []
         cards.reserveCapacity(safeCount)
+        let resolvedSerialStart = serialRange?.lowerBound ?? 1
 
         if let eventSeed {
-            for serial in 1...safeCount {
+            let range = serialRange ?? (1...safeCount)
+            for serial in range {
                 cards.append(BingoLogic.generatePaperCard(eventSeed: eventSeed, serial: serial))
             }
         } else {
@@ -292,7 +295,7 @@ enum BingoCardPDFGenerator {
                 let topRect = CGRect(x: marginX, y: marginY, width: cardWidth, height: cardHeight)
                 drawCard(
                     cards[pageStart],
-                    serialNumber: pageStart + 1,
+                    serialNumber: resolvedSerialStart + pageStart,
                     titleText: resolvedTitle,
                     showsAppFooter: showsAppFooter,
                     in: topRect,
@@ -319,7 +322,7 @@ enum BingoCardPDFGenerator {
                     )
                     drawCard(
                         cards[pageStart + 1],
-                        serialNumber: pageStart + 2,
+                        serialNumber: resolvedSerialStart + pageStart + 1,
                         titleText: resolvedTitle,
                         showsAppFooter: showsAppFooter,
                         in: bottomRect,
@@ -335,14 +338,16 @@ enum BingoCardPDFGenerator {
         cardCount: Int,
         eventTitle: String? = nil,
         showsAppFooter: Bool = true,
-        eventSeed: UInt64? = nil
+        eventSeed: UInt64? = nil,
+        serialRange: ClosedRange<Int>? = nil
     ) -> URL? {
         let safeCount = max(1, min(100, cardCount))
         let data = generatePDFData(
             cardCount: safeCount,
             eventTitle: eventTitle,
             showsAppFooter: showsAppFooter,
-            eventSeed: eventSeed
+            eventSeed: eventSeed,
+            serialRange: serialRange
         )
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("BingoMaster_Cards_\(safeCount).pdf")

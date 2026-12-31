@@ -310,8 +310,10 @@ final class MultipeerSyncManager: NSObject, ObservableObject, BingoSyncManaging 
             }
             return nil
         }
-        if let preferredCode = preferredRoomCode, preferredCode.count == 4 {
-            return discoveredHosts.first(where: { $0.roomCode == preferredCode && !$0.isFull })
+        if let preferredCode = preferredRoomCode,
+           preferredCode.count == 4,
+           let matched = discoveredHosts.first(where: { $0.roomCode == preferredCode && !$0.isFull }) {
+            return matched
         }
         // ゲーム外は「見つかった司会者が1台だけ、かつ満員でない」時だけ自動接続する
         guard discoveredHosts.count == 1, !discoveredHosts[0].isFull else { return nil }

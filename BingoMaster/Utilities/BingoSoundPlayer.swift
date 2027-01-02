@@ -60,6 +60,25 @@ final class BingoSoundPlayer: BingoAudioPlaying {
     func configureForRole(_ isHost: Bool) {
         isHostAudioMode = isHost
         configureAudioSession(isHost: isHost)
+        if isHost {
+            preloadDrumRolls(durations: SpinDurationMode.allCases.filter { $0 != .short }.map(\.totalDuration))
+        }
+    }
+
+    /// 長めのドラムロール WAV をバックグラウンドで事前生成し、初回抽選ボタン押下時の引っかかりを防ぐ
+    private func preloadDrumRolls(durations: [Double]) {
+        for rawDuration in durations {
+            let safeDuration = max(0.3, min(10.0, rawDuration))
+            let key = Int((safeDuration * 10.0).rounded())
+            guard drumRollPlayers[key] == nil else { continue }
+            Task.detached(priority: .utility) {
+                let wav = BingoSoundPlayer.makeDrumRollWAV(duration: safeDuration)
+                await MainActor.run { [weak self] in
+                    guard let self, self.drumRollPlayers[key] == nil else { return }
+                    self.drumRollPlayers[key] = self.makeConfiguredPlayer(from: wav, volume: 0.9, label: "ドラムロール音(\(key))")
+                }
+            }
+        }
     }
 
     private func configureAudioSession(isHost: Bool) {
@@ -268,7 +287,7 @@ final class BingoSoundPlayer: BingoAudioPlaying {
     // MARK: - PCM WAV Generator (強制アンラップを排除した安全なバイト列生成)
 
     /// ホワイトノイズの打撃間隔を縮めながら音量を上げ、最後にクラッシュシンバルを重ねるドラムロール音源
-    static func makeDrumRollWAV(duration: Double = 2.2) -> Data {
+    nonisolated static func makeDrumRollWAV(duration: Double = 2.2) -> Data {
         let sampleRate = 44100
         let safeDuration = max(0.3, min(10.0, duration))
         let totalSamples = Int(Double(sampleRate) * (safeDuration + 0.5))
@@ -353,7 +372,7 @@ final class BingoSoundPlayer: BingoAudioPlaying {
         return encodePCM16ToWAV(samples: samples, sampleRate: sampleRate)
     }
 
-    private static func encodePCM16ToWAV(samples: [Int16], sampleRate: Int) -> Data {
+    nonisolated private static func encodePCM16ToWAV(samples: [Int16], sampleRate: Int) -> Data {
         let numChannels: UInt16 = 1
         let bitsPerSample: UInt16 = 16
         let byteRate = UInt32(sampleRate * Int(numChannels) * Int(bitsPerSample / 8))

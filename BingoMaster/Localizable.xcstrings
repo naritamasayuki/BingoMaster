@@ -10845,6 +10845,72 @@
           }
         }
       }
+    },
+    "カード番号をリセットしますか？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset card serial numbers?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要重置卡片编号吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要重設卡片編號嗎？"
+          }
+        }
+      }
+    },
+    "リセットする": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重設"
+          }
+        }
+      }
+    },
+    "すでに印刷・配布したカードは、検算で正しく判定できなくなります。新しいイベントの準備の時だけ使ってください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards already printed and distributed will no longer verify accurately. Only use this when preparing a brand-new event."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已打印并分发的卡片将无法再通过验证。请仅在准备全新活动时使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已列印並分發的卡片將無法再通過驗證。請僅在準備全新活動時使用。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

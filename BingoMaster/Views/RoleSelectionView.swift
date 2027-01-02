@@ -78,14 +78,15 @@ struct RoleSelectionView: View {
                       .queryItems?.first(where: { $0.name == "room" })?.value,
                   room.count == 4,
                   room.allSatisfy(\.isNumber) else { return }
-            BingoStorage.savePendingRoomCode(room)
             switch selectedRole {
             case .player:
+                BingoStorage.savePendingRoomCode(room)
                 syncManager.preferredRoomCode = room
             case .host:
                 pendingJoinRoomCode = room
                 showSwitchToPlayerConfirm = true
             case .none:
+                BingoStorage.savePendingRoomCode(room)
                 syncManager.preferredRoomCode = room
                 requestEnterRole(.player)
             }
@@ -97,6 +98,7 @@ struct RoleSelectionView: View {
             Button("参加モードへ切り替える", role: .destructive) {
                 let code = pendingJoinRoomCode
                 pendingJoinRoomCode = nil
+                hostViewModel?.cancelSpinForExit()
                 returnToRoleSelection()
                 if let code {
                     BingoStorage.savePendingRoomCode(code)

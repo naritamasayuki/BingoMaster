@@ -8,6 +8,7 @@ struct PastGameRecord: Identifiable, Codable, Equatable {
     let players: [PlayerToHostPayload]
     let bingoRanking: [String]
     let prizeSnapshot: [String]
+    let bingoOrderKeys: [String]
 
     init(
         id: UUID = UUID(),
@@ -15,7 +16,8 @@ struct PastGameRecord: Identifiable, Codable, Equatable {
         drawnNumbers: [Int],
         players: [PlayerToHostPayload] = [],
         bingoRanking: [String] = [],
-        prizeSnapshot: [String] = []
+        prizeSnapshot: [String] = [],
+        bingoOrderKeys: [String] = []
     ) {
         self.id = id
         self.savedAt = savedAt
@@ -23,6 +25,7 @@ struct PastGameRecord: Identifiable, Codable, Equatable {
         self.players = players
         self.bingoRanking = bingoRanking
         self.prizeSnapshot = prizeSnapshot
+        self.bingoOrderKeys = bingoOrderKeys
     }
 
     enum CodingKeys: String, CodingKey {
@@ -32,6 +35,7 @@ struct PastGameRecord: Identifiable, Codable, Equatable {
         case players
         case bingoRanking
         case prizeSnapshot
+        case bingoOrderKeys
     }
 
     init(from decoder: Decoder) throws {
@@ -42,6 +46,7 @@ struct PastGameRecord: Identifiable, Codable, Equatable {
         self.players = try container.decodeIfPresent([PlayerToHostPayload].self, forKey: .players) ?? []
         self.bingoRanking = try container.decodeIfPresent([String].self, forKey: .bingoRanking) ?? []
         self.prizeSnapshot = try container.decodeIfPresent([String].self, forKey: .prizeSnapshot) ?? []
+        self.bingoOrderKeys = try container.decodeIfPresent([String].self, forKey: .bingoOrderKeys) ?? []
     }
 
     var formattedDate: String {
@@ -87,7 +92,8 @@ protocol BingoStorageProviding {
         _ drawnNumbers: [Int],
         players: [PlayerToHostPayload],
         bingoRanking: [String],
-        prizeSnapshot: [String]
+        prizeSnapshot: [String],
+        bingoOrderKeys: [String]
     )
     func loadPastGameHistory() -> [PastGameRecord]
 
@@ -143,13 +149,15 @@ struct DefaultBingoStorage: BingoStorageProviding {
         _ drawnNumbers: [Int],
         players: [PlayerToHostPayload],
         bingoRanking: [String] = [],
-        prizeSnapshot: [String] = []
+        prizeSnapshot: [String] = [],
+        bingoOrderKeys: [String] = []
     ) {
         BingoStorage.archiveGameHistory(
             drawnNumbers,
             players: players,
             bingoRanking: bingoRanking,
-            prizeSnapshot: prizeSnapshot
+            prizeSnapshot: prizeSnapshot,
+            bingoOrderKeys: bingoOrderKeys
         )
     }
     func loadPastGameHistory() -> [PastGameRecord] { BingoStorage.loadPastGameHistory() }
@@ -409,6 +417,7 @@ enum BingoStorage {
 
     private static let paperCardSeedKey = "bingo_host_paper_card_seed_v1"
     private static let paperCardIssuedCountKey = "bingo_host_paper_card_issued_count_v1"
+    private static let paperCardIssuedMigratedKey = "bingo_host_paper_card_issued_migrated_v1"
 
     /// 印刷用PDFカードの通し番号検算に使うイベント固有シード値を返す（リセット後も保持し、Keychainにも保存する）
     static func loadOrCreatePaperCardSeed() -> UInt64 {
@@ -435,17 +444,32 @@ enum BingoStorage {
         return newSeed
     }
 
-    /// 印刷用PDFカードの発行済み最大通し番号を返す
+    /// 印刷用PDFカードの発行済み最大通し番号を返す（Keychain優先で再インストール後も保持）
     static func loadIssuedPaperSerialCount() -> Int {
-        max(0, UserDefaults.standard.integer(forKey: paperCardIssuedCountKey))
+        if let keychainData = loadFromKeychain(account: paperCardIssuedCountKey),
+           let raw = String(data: keychainData, encoding: .utf8),
+           let parsed = Int(raw) {
+            return max(0, parsed)
+        }
+        return max(0, UserDefaults.standard.integer(forKey: paperCardIssuedCountKey))
     }
 
     /// 追加発行時に重複しない続きの通し番号範囲を確保する
     static func reservePaperSerials(count: Int) -> ClosedRange<Int> {
         let safeCount = max(1, min(100, count))
-        let issued = loadIssuedPaperSerialCount()
+        var issued = loadIssuedPaperSerialCount()
+        // 1.8.0 以前に印刷済みのカードと重複しないよう、初回移行時のみ既存シードがあれば100から開始
+        if issued == 0,
+           !UserDefaults.standard.bool(forKey: paperCardIssuedMigratedKey),
+           UserDefaults.standard.string(forKey: paperCardSeedKey) != nil {
+            issued = 100
+        }
+        UserDefaults.standard.set(true, forKey: paperCardIssuedMigratedKey)
         let range = (issued + 1)...(issued + safeCount)
         UserDefaults.standard.set(range.upperBound, forKey: paperCardIssuedCountKey)
+        if let data = String(range.upperBound).data(using: .utf8) {
+            saveToKeychain(data: data, account: paperCardIssuedCountKey)
+        }
         return range
     }
 
@@ -457,8 +481,12 @@ enum BingoStorage {
         let seedString = String(newSeed)
         UserDefaults.standard.set(seedString, forKey: paperCardSeedKey)
         UserDefaults.standard.set(0, forKey: paperCardIssuedCountKey)
+        UserDefaults.standard.set(true, forKey: paperCardIssuedMigratedKey)
         if let data = seedString.data(using: .utf8) {
             saveToKeychain(data: data, account: paperCardSeedKey)
+        }
+        if let zeroData = "0".data(using: .utf8) {
+            saveToKeychain(data: zeroData, account: paperCardIssuedCountKey)
         }
         return newSeed
     }
@@ -491,7 +519,8 @@ enum BingoStorage {
         _ drawnNumbers: [Int],
         players: [PlayerToHostPayload],
         bingoRanking: [String] = [],
-        prizeSnapshot: [String] = []
+        prizeSnapshot: [String] = [],
+        bingoOrderKeys: [String] = []
     ) {
         guard !drawnNumbers.isEmpty || !players.isEmpty || !bingoRanking.isEmpty else { return }
         var history = loadPastGameHistory()
@@ -502,7 +531,8 @@ enum BingoStorage {
             drawnNumbers: drawnNumbers,
             players: sortedPlayers,
             bingoRanking: bingoRanking,
-            prizeSnapshot: prizeSnapshot
+            prizeSnapshot: prizeSnapshot,
+            bingoOrderKeys: bingoOrderKeys
         )
         history.insert(record, at: 0)
         if history.count > maxHistoryCount {

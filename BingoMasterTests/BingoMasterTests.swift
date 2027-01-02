@@ -55,7 +55,8 @@ final class InMemoryBingoStorage: BingoStorageProviding {
         _ drawnNumbers: [Int],
         players: [PlayerToHostPayload],
         bingoRanking: [String] = [],
-        prizeSnapshot: [String] = []
+        prizeSnapshot: [String] = [],
+        bingoOrderKeys: [String] = []
     ) {
         guard !drawnNumbers.isEmpty || !players.isEmpty || !bingoRanking.isEmpty else { return }
         pastGameHistory.insert(
@@ -63,7 +64,8 @@ final class InMemoryBingoStorage: BingoStorageProviding {
                 drawnNumbers: drawnNumbers,
                 players: players,
                 bingoRanking: bingoRanking,
-                prizeSnapshot: prizeSnapshot
+                prizeSnapshot: prizeSnapshot,
+                bingoOrderKeys: bingoOrderKeys
             ),
             at: 0
         )
@@ -1095,6 +1097,7 @@ final class BingoMasterTests: XCTestCase {
         let sync = MockBingoSyncManager()
         let hostVM = HostViewModel(syncManager: sync, storage: storage, audioPlayer: MockBingoAudioPlayer())
         hostVM.isVoiceAnnouncementEnabled = false
+        hostVM.isBigScreenPresented = true
 
         let cardA = BingoLogic.paperCardNumbers(eventSeed: storage.paperCardSeed, serial: 23)
         let cardB = BingoLogic.paperCardNumbers(eventSeed: storage.paperCardSeed, serial: 23)
@@ -1221,6 +1224,7 @@ final class BingoMasterTests: XCTestCase {
         let storage = InMemoryBingoStorage()
         let sync = MockBingoSyncManager()
         let hostVM = HostViewModel(syncManager: sync, storage: storage, audioPlayer: MockBingoAudioPlayer())
+        hostVM.isBigScreenPresented = true
 
         hostVM.enqueueCelebration(.init(name: "あきら", rank: 1, prize: "特賞"))
         hostVM.enqueueCelebration(.init(name: "ゆき", rank: 2, prize: "1等"))
@@ -1250,6 +1254,43 @@ final class BingoMasterTests: XCTestCase {
         XCTAssertNotNil(record)
         XCTAssertEqual(record?.bingoRanking.count, 1)
         XCTAssertTrue(record?.bingoRanking.first?.contains("7") == true)
+    }
+
+    @MainActor
+    func testCelebrationQueueIgnoredWhenBigScreenClosedAndRestoresOrderKeys() {
+        let storage = InMemoryBingoStorage()
+        storage.paperCardSeed = 11_223_344
+        let sync = MockBingoSyncManager()
+        let hostVM = HostViewModel(syncManager: sync, storage: storage, audioPlayer: MockBingoAudioPlayer())
+        hostVM.isVoiceAnnouncementEnabled = false
+
+        // 大画面が閉じている間はお祝いキューに溜めないこと
+        hostVM.isBigScreenPresented = false
+        hostVM.enqueueCelebration(.init(name: "テスト", rank: 1, prize: nil))
+        XCTAssertNil(hostVM.activeCelebration)
+
+        hostVM.isBigScreenPresented = true
+        hostVM.enqueueCelebration(.init(name: "テスト", rank: 1, prize: nil))
+        XCTAssertEqual(hostVM.activeCelebration?.name, "テスト")
+
+        // 紙カード当選 → リセット → 履歴復元で bingoOrderKeys が維持されること
+        let card = BingoLogic.paperCardNumbers(eventSeed: storage.paperCardSeed, serial: 3)
+        for num in [card[10], card[11], card[13], card[14]] {
+            hostVM.commitNextNumberDraw(forcedNumber: num)
+        }
+        let reg = hostVM.verifyPaperCard(serial: 3, registerIfBingo: true)
+        XCTAssertEqual(reg.rank, 1)
+        let previewRegistered = hostVM.verifyPaperCard(serial: 3, registerIfBingo: false)
+        XCTAssertEqual(previewRegistered.rank, 1, "登録済み紙カードは1段目検算でも既存順位を返すこと")
+
+        hostVM.confirmResetGame()
+        XCTAssertTrue(hostVM.bingoOrder.isEmpty)
+        if let saved = storage.pastGameHistory.first {
+            hostVM.restoreFromPastRecord(saved)
+            XCTAssertEqual(hostVM.bingoOrder, ["paper-3"])
+        } else {
+            XCTFail("履歴が保存されていること")
+        }
     }
 }
 

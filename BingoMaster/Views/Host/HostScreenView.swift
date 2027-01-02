@@ -178,7 +178,7 @@ struct HostScreenView: View {
         }
         // 印刷用ビンゴカードPDF作成シート
         .sheet(isPresented: $showPrintCardSheet) {
-            HostPrintCardSheetView()
+            HostPrintCardSheetView(isGameInProgress: !viewModel.drawnNumbers.isEmpty)
         }
         // 紙カード通し番号の検算シート
         .sheet(isPresented: $showPaperCardVerifySheet) {
@@ -454,7 +454,6 @@ struct HostScreenView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .disabled(!viewModel.isRehearsal && !viewModel.canStartRehearsal)
                 .opacity((!viewModel.isRehearsal && !viewModel.canStartRehearsal) ? 0.45 : 1.0)
             }
 
@@ -1664,7 +1663,12 @@ private struct HostBigScreenView: View {
                 flash = false
             }
         }
+        .onAppear {
+            viewModel.clearCelebrationQueue()
+            viewModel.isBigScreenPresented = true
+        }
         .onDisappear {
+            viewModel.isBigScreenPresented = false
             viewModel.clearCelebrationQueue()
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: viewModel.toastMessage)
@@ -1785,9 +1789,11 @@ private struct HostInviteQRSheetView: View {
 private struct HostPrintCardSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var upgradeStore = HostUpgradeStore.shared
+    let isGameInProgress: Bool
     @State private var selectedCardCount: Int = 10
     @State private var generatedPDFURL: URL?
     @State private var isGenerating: Bool = false
+    @State private var showResetSerialConfirm: Bool = false
 
     private var countOptions: [Int] {
         upgradeStore.hasActiveEventPerks ? [4, 10, 20, 30, 50, 100] : [4, 10, 20, 30, 50]
@@ -1892,14 +1898,23 @@ private struct HostPrintCardSheetView: View {
                 }
 
                 Button {
-                    BingoStorage.resetPaperCardSeed()
-                    generatedPDFURL = nil
+                    showResetSerialConfirm = true
                 } label: {
                     Label("新しいイベント用にカード番号をリセット", systemImage: "arrow.counterclockwise")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(isGameInProgress ? Color.secondary.opacity(0.5) : Color.secondary)
                 }
+                .disabled(isGameInProgress)
                 .padding(.top, 4)
+                .alert("カード番号をリセットしますか？", isPresented: $showResetSerialConfirm) {
+                    Button("リセットする", role: .destructive) {
+                        BingoStorage.resetPaperCardSeed()
+                        generatedPDFURL = nil
+                    }
+                    Button("キャンセル", role: .cancel) {}
+                } message: {
+                    Text("すでに印刷・配布したカードは、検算で正しく判定できなくなります。新しいイベントの準備の時だけ使ってください。")
+                }
 
                 Spacer()
             }

@@ -75,7 +75,9 @@ enum SpinDurationMode: String, CaseIterable, Identifiable {
 final class HostViewModel: ObservableObject {
     @Published private(set) var drawnNumbers: [Int] = [] {
         didSet {
-            storage.saveHostDrawnNumbers(drawnNumbers)
+            if !isRehearsal {
+                storage.saveHostDrawnNumbers(drawnNumbers)
+            }
         }
     }
     @Published private(set) var displayNumber: Int?
@@ -130,6 +132,8 @@ final class HostViewModel: ObservableObject {
     }
     /// 大画面プロジェクター等で全画面表示するビンゴお祝い表示キュー（同時ビンゴの上書きを防止）
     @Published private(set) var celebrationQueue: [BingoCelebration] = []
+    /// 大画面表示が開かれている時だけお祝いキューへ積むためのフラグ
+    @Published var isBigScreenPresented: Bool = false
 
     var activeCelebration: BingoCelebration? {
         get { celebrationQueue.first }
@@ -143,6 +147,7 @@ final class HostViewModel: ObservableObject {
     }
 
     func enqueueCelebration(_ celebration: BingoCelebration) {
+        guard isBigScreenPresented else { return }
         celebrationQueue.append(celebration)
     }
 
@@ -181,14 +186,18 @@ final class HostViewModel: ObservableObject {
     /// 参加者ごとの最新ステータス一覧（変化があるたびに自動保存）
     @Published private(set) var playerStatuses: [String: PlayerToHostPayload] = [:] {
         didSet {
-            storage.saveHostPlayerStatuses(playerStatuses)
+            if !isRehearsal {
+                storage.saveHostPlayerStatuses(playerStatuses)
+            }
         }
     }
 
     /// 司会者側でロック保存する「参加者ごとの5×5カード数字配列（アプリ再インストール等による不正カード変更防止台帳）」
     @Published private(set) var registeredPlayerCards: [String: [Int]] = [:] {
         didSet {
-            storage.saveHostRegisteredCards(registeredPlayerCards)
+            if !isRehearsal {
+                storage.saveHostRegisteredCards(registeredPlayerCards)
+            }
         }
     }
 
@@ -232,7 +241,9 @@ final class HostViewModel: ObservableObject {
     /// ビンゴ達成順（先着順に playerKey を記録し、景品の 1位・2位・3位 判定に使う）
     @Published private(set) var bingoOrder: [String] = [] {
         didSet {
-            storage.saveHostBingoOrder(bingoOrder)
+            if !isRehearsal {
+                storage.saveHostBingoOrder(bingoOrder)
+            }
         }
     }
 
@@ -703,8 +714,8 @@ final class HostViewModel: ObservableObject {
     /// 現在のゲーム状態（出目・参加者・確定ビンゴ順位・景品スナップショット）を履歴へ退避する
     private func archiveCurrentGameHistory() {
         let rankingNames = bingoOrder.map { key -> String in
-            if key.hasPrefix("paper-") {
-                return String(localized: "紙カード No.\(String(key.dropFirst(6)))")
+            if key.hasPrefix("paper-"), let serial = Int(key.dropFirst(6)) {
+                return String(localized: "紙カード No.\(serial)")
             }
             return playerStatuses[key]?.playerName ?? key
         }
@@ -715,7 +726,8 @@ final class HostViewModel: ObservableObject {
             drawnNumbers,
             players: Array(playerStatuses.values),
             bingoRanking: rankingNames,
-            prizeSnapshot: prizes
+            prizeSnapshot: prizes,
+            bingoOrderKeys: bingoOrder
         )
         pastGameHistory = storage.loadPastGameHistory()
     }
@@ -795,7 +807,9 @@ final class HostViewModel: ObservableObject {
         }
         playerStatuses = restoredPlayers
         registeredPlayerCards = restoredCards
-        bingoOrder = []
+        bingoOrder = record.bingoOrderKeys.filter { key in
+            key.hasPrefix("paper-") || restoredPlayers[key]?.status == .bingo
+        }
         reverifyAllPlayersForCurrentDrawnNumbers()
 
         let payload = HostToPlayerPayload(
@@ -836,8 +850,8 @@ final class HostViewModel: ObservableObject {
         )
         let evaluation = BingoLogic.evaluate(cells: cells)
         let key = "paper-\(safeSerial)"
-        var rank: Int?
-        var prize: String?
+        var rank: Int? = bingoOrder.contains(key) ? bingoRank(for: key) : nil
+        var prize: String? = rank.flatMap { HostUpgradeStore.shared.prize(forRank: $0) }
         if evaluation.status == .bingo, registerIfBingo {
             let isNew = !bingoOrder.contains(key)
             if isNew {
@@ -878,6 +892,14 @@ final class HostViewModel: ObservableObject {
 
     // MARK: - 1人リハーサルモード（仮想参加者3人）
 
+    /// 司会者モード離脱時に進行中の抽選とドラムロールを安全に停止する
+    func cancelSpinForExit() {
+        stopAutoDraw()
+        spinTask?.cancel()
+        audioPlayer.stopDrumRoll()
+        isSpinning = false
+    }
+
     /// 参加者がおらず0球目のときのみリハーサルを開始できる（本番データ誤消去防止）
     var canStartRehearsal: Bool {
         !isRehearsal && drawnNumbers.isEmpty && playerStatuses.isEmpty && syncManager.connectedPeerNames.isEmpty
@@ -892,6 +914,7 @@ final class HostViewModel: ObservableObject {
         spinTask?.cancel()
         audioPlayer.stopDrumRoll()
         isSpinning = false
+        storage.clearHostData()
         isRehearsal = true
         rehearsalCards = Dictionary(uniqueKeysWithValues: (1...3).map { index in
             ("rehearsal-\(index)", BingoLogic.generateCard().map(\.number))
